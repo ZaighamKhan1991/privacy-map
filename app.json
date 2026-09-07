@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Privacy Map",
+    "slug": "privacy-map",
+    "version": "0.1.0",
+    "scheme": "privacy-map",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router", "expo-status-bar"],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Privacy Map",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

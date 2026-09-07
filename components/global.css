@@ -1,0 +1,39 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #f7f8f3;
+}
+* {
+  box-sizing: border-box;
+}
+:focus-visible {
+  outline: 3px solid #246655 !important;
+  outline-offset: 3px;
+}
+dialog::backdrop {
+  background: rgba(24, 48, 39, 0.38);
+}
+[data-testid='graph-canvas'] [role='button'] {
+  padding-inline: 4px !important;
+}
+[data-testid='graph-canvas'] [role='button'] > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button,
+input,
+[role='button'],
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

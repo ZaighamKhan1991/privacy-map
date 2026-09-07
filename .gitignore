@@ -11,4 +11,8 @@ web-build/
 
 coverage/
 
-supabase/.temp/
+.cache/
+*.log
+playwright-report/
+test-results/
+expo-env.d.ts
