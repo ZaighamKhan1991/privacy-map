@@ -16,7 +16,7 @@ export default function Graph({
   onSelect: (node: GraphNode) => void;
   onReset: () => void;
 }) {
-  const [width, setWidth] = useState(700);
+  const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [nodeHeights, setNodeHeights] = useState<Record<string, number>>({});
@@ -59,82 +59,90 @@ export default function Graph({
         onLayout={(e) => setWidth(e.nativeEvent.layout.width - 2)}
         {...responder.panHandlers}
       >
-        <View
-          testID="graph-scene"
-          style={{
-            width: '100%',
-            height,
-            transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
-          }}
-        >
-          <Svg width={width} height={height} style={{ position: 'absolute' }} aria-hidden>
-            {positioned.map((n) => (
-              <Line
-                key={n.id}
-                x1={subjectX}
-                y1={height / 2}
-                x2={n.x}
-                y2={n.y}
-                stroke="#6F8A7C"
-                strokeWidth={1.4}
-                strokeDasharray={mode === 'personal' ? undefined : '6 5'}
-              />
-            ))}
-          </Svg>
+        {width > 0 && (
           <View
-            testID="graph-subject"
-            accessibilityLabel={
-              mode === 'demo' ? 'Fictional sample subject' : 'Your manually added company list'
-            }
+            testID="graph-scene"
             style={{
-              position: 'absolute',
-              left: subjectX - subjectDiameter / 2,
-              top: (height - subjectDiameter) / 2,
-              width: subjectDiameter,
-              height: subjectDiameter,
-              borderRadius: subjectDiameter / 2,
-              backgroundColor: colors.teal,
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 6,
+              width: '100%',
+              height,
+              transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
             }}
           >
-            <Text
-              style={{
-                color: '#FFF',
-                fontSize: 13,
-                fontWeight: '600',
-                textAlign: 'center',
-                lineHeight: 19,
-              }}
-            >
-              {mode === 'demo' ? 'Demo' : 'You'}
-            </Text>
-          </View>
-          {positioned.map((node) => (
+            <Svg width={width} height={height} style={{ position: 'absolute' }} aria-hidden>
+              {positioned.map((n) => (
+                <Line
+                  key={n.id}
+                  x1={subjectX}
+                  y1={height / 2}
+                  x2={n.x}
+                  y2={n.y}
+                  stroke={n.imported ? '#375F8A' : '#6F8A7C'}
+                  strokeWidth={1.4}
+                  strokeDasharray={mode === 'demo' ? '6 5' : n.imported ? '2 4' : undefined}
+                />
+              ))}
+            </Svg>
             <View
-              key={node.id}
-              testID={`graph-node-${node.id}`}
-              onLayout={(event) => {
-                const measured = event.nativeEvent.layout.height;
-                setNodeHeights((previous) =>
-                  previous[node.id] === measured ? previous : { ...previous, [node.id]: measured },
-                );
-              }}
+              testID="graph-subject"
+              accessibilityLabel={
+                mode === 'demo' ? 'Fictional sample subject' : 'Your selected company list'
+              }
               style={{
                 position: 'absolute',
-                width: nodeWidth,
-                left: node.x - nodeWidth / 2,
-                top: node.y - (nodeHeights[node.id] ?? 70) / 2,
+                left: subjectX - subjectDiameter / 2,
+                top: (height - subjectDiameter) / 2,
+                width: subjectDiameter,
+                height: subjectDiameter,
+                borderRadius: subjectDiameter / 2,
+                backgroundColor: colors.teal,
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 6,
               }}
             >
-              <Button
-                label={node.company ? node.label : `${node.label} · ${node.count}`}
-                onPress={() => onSelect(node)}
-              />
+              <Text
+                style={{
+                  color: '#FFF',
+                  fontSize: 13,
+                  fontWeight: '600',
+                  textAlign: 'center',
+                  lineHeight: 19,
+                }}
+              >
+                {mode === 'demo' ? 'Demo' : 'You'}
+              </Text>
             </View>
-          ))}
-        </View>
+            {positioned.map((node) => (
+              <View
+                key={node.id}
+                testID={`graph-node-${node.id}`}
+                onLayout={(event) => {
+                  const measured = event.nativeEvent.layout.height;
+                  setNodeHeights((previous) =>
+                    previous[node.id] === measured
+                      ? previous
+                      : { ...previous, [node.id]: measured },
+                  );
+                }}
+                style={{
+                  position: 'absolute',
+                  width: nodeWidth,
+                  left: node.x - nodeWidth / 2,
+                  top: node.y - (nodeHeights[node.id] ?? 70) / 2,
+                  borderWidth: node.breached ? 2 : 0,
+                  borderColor: '#9C633E',
+                  borderRadius: 12,
+                }}
+              >
+                <Button
+                  label={node.company ? node.label : `${node.label} · ${node.count}`}
+                  onPress={() => onSelect(node)}
+                />
+                {node.breached && <Small>◇ Breach report</Small>}
+              </View>
+            ))}
+          </View>
+        )}
       </View>
       <View style={styles.row}>
         <Button
@@ -158,8 +166,8 @@ export default function Graph({
         <Badge>{Math.round(zoom * 100)}%</Badge>
       </View>
       <Small>
-        Drag empty space to pan. Use zoom buttons to adjust the view. Select a category to expand
-        it, or a company to focus. Every relationship is also available in the list below.
+        Drag empty space to pan. Use zoom buttons to adjust the view. Select a group to expand it,
+        or a company to focus. Every relationship is also available in the list below.
       </Small>
     </View>
   );

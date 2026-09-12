@@ -17,7 +17,7 @@ import {
 } from '../components/ui';
 
 export default function Setup() {
-  const { state, mode, dispatch } = useWorkspace();
+  const { state, mode, dispatch, companies } = useWorkspace();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const wide = useWindowDimensions().width > 800;
@@ -30,7 +30,7 @@ export default function Setup() {
   if (mode === 'demo')
     return (
       <View style={styles.stack}>
-        <Empty title="Company setup is for your personal workspace">
+        <Empty level={1} title="Company setup is for your personal workspace">
           Demo companies are fictional and cannot be edited here.
         </Empty>
         <Button
@@ -47,6 +47,7 @@ export default function Setup() {
         One company is enough to start. Adding a company is your own report; it does not verify an
         account or any data the company holds.
       </Body>
+      <Button label="Import mail export" onPress={() => router.push('/import')} />
       <Card>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <Heading>{selected.length} selected</Heading>
@@ -63,7 +64,7 @@ export default function Setup() {
         </View>
         {selected.length ? (
           <View style={styles.row}>
-            {catalog.companies
+            {companies
               .filter((c) => selected.includes(c.id))
               .map((c) => (
                 <Button

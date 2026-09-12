@@ -247,7 +247,7 @@ describe('workspace state and action progress', () => {
     s = workspaceReducer(s, { type: 'MODE', mode: 'demo' });
     expect(workspaceCounts(s.personal, catalog)).toEqual({
       companies: 1,
-      actions: 1,
+      actions: 3,
       done: 1,
       reviewedPolicies: 1,
     });

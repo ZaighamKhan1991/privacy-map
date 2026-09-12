@@ -1,12 +1,27 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WorkspaceProvider, useWorkspace } from '../lib/workspace-context';
 import { STORAGE_KEY } from '../lib/storage/adapter';
+import { resultFor } from './import-fixture';
+let currentWorkspace: ReturnType<typeof useWorkspace>;
 function Probe() {
-  const { ready, mode, state, dispatch, remember, storageError, toggleRemember, clearAll } =
-    useWorkspace();
+  const workspace = useWorkspace();
+  useLayoutEffect(() => {
+    currentWorkspace = workspace;
+  }, [workspace]);
+  const {
+    ready,
+    mode,
+    state,
+    dispatch,
+    remember,
+    storageError,
+    toggleRemember,
+    clearAll,
+    rememberImports,
+  } = workspace;
   return (
     <div>
       <output>
@@ -17,6 +32,7 @@ function Probe() {
           demoProgress: state.demo.progress,
           personalProgress: state.personal.progress,
           remember,
+          rememberImports,
           storageError,
         })}
       </output>
@@ -92,7 +108,13 @@ function output() {
 }
 function saveFromAnotherTab(companyIds: string[]) {
   act(() => {
-    const record = JSON.stringify({ version: 1, remember: true, companyIds, progress: {} });
+    const record = JSON.stringify({
+      version: 2,
+      remember: true,
+      rememberImports: false,
+      companyIds,
+      progress: {},
+    });
     localStorage.setItem(STORAGE_KEY, record);
     window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: record }));
   });
@@ -182,8 +204,9 @@ it('honors delayed deletion events even when another record has since appeared',
   mountProbe();
   fireEvent.click(screen.getByText('Remember'));
   const newerRecord = JSON.stringify({
-    version: 1,
+    version: 2,
     remember: true,
+    rememberImports: false,
     companyIds: ['outlook'],
     progress: {},
   });
@@ -194,4 +217,77 @@ it('honors delayed deletion events even when another record has since appeared',
   expect(output().remember).toBe(false);
   fireEvent.click(screen.getByText('Add'));
   expect(localStorage.getItem(STORAGE_KEY)).toBe(newerRecord);
+});
+
+it('keeps a queued local edit and the saved remote copy separate during a same-batch conflict', () => {
+  mountProbe();
+  fireEvent.click(screen.getByText('Remember'));
+  act(() => {
+    currentWorkspace.dispatch({ type: 'ADD', mode: 'personal', companyId: 'gmail' });
+    saveFromAnotherTab(['spotify']);
+  });
+  expect(output().selected).toEqual(['gmail']);
+  expect(output().remember).toBe(false);
+  expect(output().storageError).toContain('Neither copy was silently overwritten');
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).companyIds).toEqual(['spotify']);
+  act(() => currentWorkspace.reloadSaved());
+  expect(output().selected).toEqual(['spotify']);
+  expect(output().remember).toBe(true);
+});
+
+function importCompany(domain = 'acme.test') {
+  act(() => {
+    currentWorkspace.dispatch({
+      type: 'IMPORT_RESULT',
+      mode: 'personal',
+      result: resultFor(domain),
+    });
+    currentWorkspace.dispatch({ type: 'IMPORT_CONFIRM', mode: 'personal', domain });
+  });
+}
+it('keeps imports private through ordinary cross-tab updates, then saves only on separate consent', () => {
+  mountProbe();
+  fireEvent.click(screen.getByText('Remember'));
+  importCompany();
+  expect(localStorage.getItem(STORAGE_KEY)).not.toContain('acme.test');
+  const writes = vi.spyOn(Storage.prototype, 'setItem');
+  saveFromAnotherTab(['spotify']);
+  expect(currentWorkspace.state.personal.companyIds).toHaveLength(2);
+  expect(currentWorkspace.state.personal.imports?.discovered[0]?.domain).toBe('acme.test');
+  expect(writes).toHaveBeenCalledTimes(1);
+  act(() => currentWorkspace.toggleRememberImports());
+  expect(output().rememberImports).toBe(true);
+  expect(localStorage.getItem(STORAGE_KEY)).toContain('acme.test');
+  const before = localStorage.getItem(STORAGE_KEY);
+  act(() =>
+    currentWorkspace.dispatch({
+      type: 'IMPORT_RESULT',
+      mode: 'personal',
+      result: resultFor('pending.test'),
+    }),
+  );
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+  // A remote consent change must not renew this tab's wider consent or discard its queue.
+  saveFromAnotherTab(['spotify']);
+  expect(output().remember).toBe(false);
+  expect(output().rememberImports).toBe(false);
+  expect(output().storageError).toContain('consent changed');
+  expect(currentWorkspace.state.personal.imports?.pending[0]?.domain).toBe('pending.test');
+});
+
+it('removes an older wider copy if revoking import consent cannot rewrite it', () => {
+  mountProbe();
+  fireEvent.click(screen.getByText('Remember'));
+  importCompany();
+  act(() => currentWorkspace.toggleRememberImports());
+  const original = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (this === localStorage) throw new Error('Quota');
+    original.call(this, key, value);
+  });
+  act(() => currentWorkspace.toggleRememberImports());
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  expect(output().rememberImports).toBe(false);
+  expect(output().storageError).toContain('could not be rewritten');
+  expect(currentWorkspace.state.personal.companyIds).toHaveLength(1);
 });

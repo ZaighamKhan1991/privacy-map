@@ -4,6 +4,10 @@ These calculations demonstrate a report interface. They are not scientifically v
 
 Implementation: `lib/domain/scoring.ts`. Fixtures: `lib/data/demo.ts`.
 
+## v0.2 scope
+
+The current v0.4 build adds mail-derived holdings estimates, bundled company breach history, and generated request templates. Personal scores remain null after confirmations, company report matches, and task completion. These are not identity-matched personal exposures and never enter the fictional sample score. The older proposed personal-1.0 / Part B model remains deferred; no implementation or validation of it is claimed.
+
 ## Eligibility and duplicates
 
 A deduction requires a demo finding with a supported claim, matched scenario identity, a dated FOUND assessment, and referenced USER_SPECIFIC demo evidence. General policies are not eligible. Identity mismatches, unsupported assertions, ERROR, INCONCLUSIVE, and NOT_RUN checks cannot support deductions.

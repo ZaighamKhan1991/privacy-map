@@ -16,6 +16,11 @@ export const colors = {
   error: '#A13535',
 };
 export const spacing = { xs: 4, sm: 8, md: 16, card: 24, lg: 32, xl: 48 };
+export const tableText = {
+  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  fontSize: 14,
+  lineHeight: 21,
+};
 export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   stack: { gap: 20 },
@@ -71,8 +76,20 @@ export function Heading({ children, level = 2 }: { children: React.ReactNode; le
     </Text>
   );
 }
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+  testID?: string;
+}) {
+  return (
+    <View testID={testID} style={[styles.card, style]}>
+      {children}
+    </View>
+  );
 }
 export function Badge({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   return (
@@ -263,11 +280,13 @@ export function Filters({
   value,
   onChange,
   label = 'Category',
+  disabled = false,
 }: {
   options: readonly string[];
   value: string;
   onChange: (s: string) => void;
   label?: string;
+  disabled?: boolean;
 }) {
   return (
     <View style={{ gap: 8 }}>
@@ -278,6 +297,7 @@ export function Filters({
             key={option}
             label={option}
             selected={option === value}
+            disabled={disabled}
             onPress={() => onChange(option)}
           />
         ))}
@@ -308,11 +328,19 @@ export function Avatar({ name }: { name: string }) {
     </View>
   );
 }
-export function Empty({ title, children }: { title: string; children: React.ReactNode }) {
+export function Empty({
+  title,
+  children,
+  level = 2,
+}: {
+  title: string;
+  children: React.ReactNode;
+  level?: 1 | 2;
+}) {
   return (
     <Card>
       <Icon name="leaf" size={28} />
-      <Heading>{title}</Heading>
+      <Heading level={level}>{title}</Heading>
       <Body muted>{children}</Body>
     </Card>
   );

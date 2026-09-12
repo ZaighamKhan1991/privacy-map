@@ -1,30 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
-async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  // ScrollView content must also fit its own viewport, not merely be clipped by the root.
-  const overflows = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('[role="button"], input, [aria-level="1"]')]
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1);
-      })
-      .map((el) => el.textContent),
-  );
-  expect(overflows).toEqual([]);
-  const clippedGraphLabels = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLElement>(
-        '[data-testid="graph-canvas"] [role="button"] > div',
-      ),
-    ]
-      .filter((label) => label.scrollWidth > label.clientWidth + 1)
-      .map((label) => label.textContent),
-  );
-  expect(clippedGraphLabels).toEqual([]);
-}
+import { noOverflow } from './helpers';
+
 async function nav(page: Page, name: string) {
   await page
     .getByRole('navigation', { name: 'Main navigation' })
@@ -123,7 +100,8 @@ test('complete demo and personal journey without a backend or hidden requests', 
   await sampleLabel(page);
   await page.getByRole('button', { name: 'Switch to personal', exact: true }).click();
   await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
-  await expect(page.getByText('Not assessed', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Personal privacy score: Not assessed/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What remains unknown' })).toBeVisible();
   await expect(page.getByText('SAMPLE PRIVACY SCORE', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Demo — fictional data', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'View AI Privacy', exact: true }).click();
@@ -151,7 +129,7 @@ test('complete demo and personal journey without a backend or hidden requests', 
   await page.getByRole('button', { name: 'Remove company', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open Proton Mail', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open Gmail', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('privacy-map:personal:v1'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('privacy-map:personal:v2'))).toBeNull();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Remember on this device', exact: true }).click();
   await expect(page.getByText('Remembering personal workspace', { exact: true })).toBeVisible();
@@ -169,7 +147,7 @@ test('complete demo and personal journey without a backend or hidden requests', 
   await expect(
     page.getByRole('heading', { name: 'Understand your digital footprint.' }),
   ).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('privacy-map:personal:v1'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('privacy-map:personal:v2'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('unrelated-test'))).toBe('preserved');
   await page.reload();
   await page.getByRole('button', { name: 'Add my companies', exact: true }).click();
@@ -260,7 +238,8 @@ test('official links use their reviewed destinations and opening does not comple
   await expect(page.getByText('Opening requested — not verified', { exact: true })).toBeVisible();
   await expect(page.getByText('Marked done by you', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo opening request' }).click();
-  await expect(page.getByText('Not started', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not started', { exact: true })).toHaveCount(3);
+  await expect(page.getByText('Opening requested — not verified', { exact: true })).toHaveCount(0);
 });
 
 test('browser back into setup in demo cannot edit the personal workspace', async ({ page }) => {
@@ -272,6 +251,7 @@ test('browser back into setup in demo cannot edit the personal workspace', async
   await page.getByRole('button', { name: 'Switch to demo', exact: true }).click();
   await page.goBack();
   await expect(page).toHaveURL(/\/setup$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await sampleLabel(page);
   await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Search companies' })).toHaveCount(0);
@@ -370,7 +350,7 @@ test('saved tabs synchronize selections and cannot resurrect cleared storage', a
   await expect(second.getByRole('alert')).toContainText('removed in another tab');
   await second.getByRole('button', { name: 'Add or remove companies' }).click();
   await second.getByRole('button', { name: 'Add Proton Mail', exact: true }).click();
-  expect(await second.evaluate(() => localStorage.getItem('privacy-map:personal:v1'))).toBeNull();
+  expect(await second.evaluate(() => localStorage.getItem('privacy-map:personal:v2'))).toBeNull();
   await second.reload();
   await expect(second.getByRole('heading', { name: '0 selected' })).toBeVisible();
   await second.close();

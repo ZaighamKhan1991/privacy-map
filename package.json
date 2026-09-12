@@ -1,6 +1,6 @@
 {
   "name": "privacy-map",
-  "version": "0.1.0",
+  "version": "0.4.1",
   "private": true,
   "main": "expo-router/entry",
   "engines": {
@@ -15,14 +15,15 @@
     "test:e2e": "npm run build:web && playwright test",
     "build:web": "EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 expo export --platform web",
     "preview": "node scripts/serve.mjs",
+    "breaches:refresh": "node --experimental-strip-types scripts/refresh-breaches.mjs",
     "format": "prettier --write \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx,css}\" \"lib/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"docs/*.md\" \"*.{json,js,ts,mts,md}\"",
     "icon": "node scripts/render-icon.mjs"
   },
   "dependencies": {
-    "expo": "~57.0.20",
-    "expo-constants": "~57.0.17",
-    "expo-linking": "~57.0.9",
-    "expo-router": "~57.0.19",
+    "expo": "~57.0.22",
+    "expo-constants": "~57.0.18",
+    "expo-linking": "~57.0.10",
+    "expo-router": "~57.0.21",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",

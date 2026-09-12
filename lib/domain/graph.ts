@@ -1,6 +1,6 @@
 import {
   Category,
-  Company,
+  WorkspaceCompany,
   Dataset,
   Evidence,
   Mode,
@@ -8,14 +8,16 @@ import {
   Relationship,
   RelationshipSchema,
 } from './models';
+import { holdingGroup, holdingGroupLabels } from './holdings';
+import type { Signal } from '../import/models';
 
-export function addedEvidence(company: Company): Evidence {
+export function addedEvidence(company: WorkspaceCompany): Evidence {
   return {
     id: `added-${company.id}`,
     claim: `You added ${company.name} to this workspace.`,
     sourceKind: 'USER_REPORTED',
     scope: 'USER_SPECIFIC',
-    sourceTitle: 'Your manual company selection',
+    sourceTitle: 'Your explicit company selection',
     url: null,
     excerpt: null,
     retrievedAt: null,
@@ -42,6 +44,19 @@ export function validateRelationship(
   const r = result.data;
   const source = evidence.find((e) => e.id === r.evidenceId);
   if (!source || r.isDemo !== (mode === 'demo') || source.isDemo !== r.isDemo) return null;
+  if (
+    r.kind === 'IMPORTED_CANDIDATE' &&
+    (mode !== 'personal' ||
+      r.from !== 'subject' ||
+      r.isDemo ||
+      source.sourceKind !== 'OBSERVED' ||
+      source.scope !== 'USER_SPECIFIC' ||
+      source.id !== `imported-${r.to}` ||
+      source.url !== null ||
+      source.excerpt !== null ||
+      !source.retrievedAt)
+  )
+    return null;
   if (
     r.kind === 'USER_ADDED' &&
     (r.from !== 'subject' ||
@@ -81,7 +96,7 @@ export function validateRelationship(
   if (r.kind === 'UNKNOWN' && source.confidence !== 'UNASSESSED') return null;
   return r;
 }
-export function companyRelationships(companies: Company[], data: Dataset, mode: Mode) {
+export function companyRelationships(companies: WorkspaceCompany[], data: Dataset, mode: Mode) {
   return companies
     .map((c) => {
       const source =
@@ -107,21 +122,29 @@ export function companyRelationships(companies: Company[], data: Dataset, mode: 
 export type GraphNode = {
   id: string;
   label: string;
-  category: Category;
+  category: Category | 'Unknown';
   count: number;
-  company: Company | null;
+  company: WorkspaceCompany | null;
+  imported?: boolean;
+  breached?: boolean;
+  group?: string;
+  memberIds?: string[];
   x: number;
   y: number;
 };
 export function graphNodes(
-  companies: Company[],
+  companies: WorkspaceCompany[],
   category: string = 'All',
   query = '',
+  options?: { grouping: 'holdings'; signals: Record<string, Signal[]>; group: string },
 ): GraphNode[] {
   const filtered = companies.filter(
     (c) =>
       (category === 'All' || c.category === category) &&
-      c.name.toLowerCase().includes(query.trim().toLowerCase()),
+      c.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+      (!options ||
+        options.group === 'All holdings' ||
+        holdingGroup(options.signals[c.id]) === options.group),
   );
   const nodes: Omit<GraphNode, 'x' | 'y'>[] =
     filtered.length <= 10
@@ -131,14 +154,28 @@ export function graphNodes(
           category: c.category,
           count: 1,
           company: c,
+          memberIds: [c.id],
         }))
-      : [...new Set(filtered.map((c) => c.category))].map((cat) => ({
-          id: `group-${cat}`,
-          label: cat,
-          category: cat,
-          count: filtered.filter((c) => c.category === cat).length,
-          company: null,
-        }));
+      : options
+        ? [...new Set(filtered.map((c) => holdingGroup(options.signals[c.id])))].map((group) => ({
+            id: `holding-${group}`,
+            label: holdingGroupLabels[group],
+            category: 'Unknown' as const,
+            group,
+            count: filtered.filter((c) => holdingGroup(options.signals[c.id]) === group).length,
+            memberIds: filtered
+              .filter((c) => holdingGroup(options.signals[c.id]) === group)
+              .map((c) => c.id),
+            company: null,
+          }))
+        : [...new Set(filtered.map((c) => c.category))].map((cat) => ({
+            id: `group-${cat}`,
+            label: cat,
+            category: cat,
+            count: filtered.filter((c) => c.category === cat).length,
+            company: null,
+            memberIds: filtered.filter((c) => c.category === cat).map((c) => c.id),
+          }));
   // Two spacious columns; graph remains stable and node hit targets remain legible.
   return nodes.map((node, index) => {
     const half = Math.ceil(nodes.length / 2);

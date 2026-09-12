@@ -1,3 +1,4 @@
+import StorageNotice from './StorageNotice';
 import React from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { Button, Heading, styles, colors } from './ui';
@@ -16,6 +17,7 @@ export default function Panel({ title, onClose, children }: PanelProps) {
             <View style={styles.stack}>
               <Heading>{title}</Heading>
               <Button label="Close panel" icon="close" onPress={onClose} />
+              <StorageNotice />
               {children}
             </View>
           </ScrollView>

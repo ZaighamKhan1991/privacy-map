@@ -1,23 +1,23 @@
-# The smallest next experiment
+# Next steps after v0.4
 
-First finish reviewing and committing this local v0.1 in GitHub Desktop. No integration below is part of this release.
+Try the new flow with a small, deliberately chosen mail sample: review a sender's possible holdings, inspect its dated company breach history, and prepare a data-access request. Verify the privacy contact through the company before filling placeholders in your own mail app. Privacy Map sends nothing and does not receive the company's reply. A company-provided response is the next source that could clarify actual holdings; mail patterns alone cannot do that.
 
-## 1. Private, explicitly consented Gmail sender-metadata discovery
+## Independent review
 
-Build one private experiment with one consenting test account. Before requesting any permission, show the exact metadata requested, purpose, retention, deletion path, and how to revoke access. Review Google's current permission and verification requirements before choosing scopes. Do not request full inbox content merely to simplify implementation.
+Run the checks in [QA](QA.md) and inspect [IMPORT](IMPORT.md), [HOLDINGS](HOLDINGS.md), [BREACHES](BREACHES.md), [REQUESTS](REQUESTS.md), and [SECURITY](../SECURITY.md). Give a reviewer the complete working tree, including untracked files, with synthetic mail only. The historical [review handoff](AI_REVIEW_HANDOFF.md) has a current-scope note; its Part A body is not a description of the entire v0.4 app.
 
-Use a server boundary for credentials and tokens. Keep the frontend free of secrets. Bound the time range and message count, redact logs, avoid retaining raw addresses unless justified, provide a real deletion mechanism, and test revocation and provider failures.
+Review parser attribution, signal unions, source and inference separation, company-versus-personal breach claims, exact matches and limited negatives, guessed request contacts, atomic bulk confirmation, storage consents, and cross-tab conflicts. Check false matches on unfamiliar/private-hosting suffixes and previously merged records before trusting imported company counts. Validate that no real addresses, subjects, templates with filled identity, or access tokens persist or leave through hidden requests.
 
-Return candidate service relationships with source provenance and uncertainty. **An email sender does not prove an account or a transfer.** Shared email-delivery domains must not be assigned to the delivery platform as the user's company. Leave ambiguous senders unresolved and ask the user to confirm candidates. Keep imported observations separate from manual selections. Do not create a privacy score from sender counts.
+## Remaining verification
 
-Success criterion: one user can consent, review a small set of traceable sender-derived candidates, reject incorrect matches, revoke access, and delete the experiment's stored data. A failed provider response must remain an explicit error or NOT_RUN result.
+The user reported a successful live Gmail read before v0.4; automated implementation tests use mocked Google authorization and synthetic headers. An agent-observed live OAuth/consent/read/revocation cycle, actual provider failures, and public Google verification remain unverified. Use [GMAIL_SETUP](GMAIL_SETUP.md) for a private test. Preserve or intentionally clear session-only results before reloading; never assume the application source folder contains personal results.
 
-## 2. Separately, one consented AI/search exposure check
+Native iOS/Android, real touch devices, VoiceOver/TalkBack, Safari/Firefox, and multi-GB MBOX performance need separate validation. The parser uses English patterns, a suffix heuristic rather than a full Public Suffix List, and conservative ASCII addresses. It will miss and may misgroup relationships. Local storage remains unencrypted with a non-atomic cross-tab race window; sessionStorage-blocked failure breadcrumbs and bundle-evaluation errors remain known limits.
 
-Only after the first experiment is reviewed, design a separate consent screen for one bounded public-source check. Specify what identity context will be sent to which provider. Use server-side credentials, explicit consent, limited retention, and no sensitive information in logs.
+The public breach snapshot must be deliberately refreshed and reviewed by a developer using `npm run breaches:refresh`. It is never fetched by the app, so newer reports will not appear until an updated build includes them. Missing matches are not evidence that a company has never been breached. Review the outstanding dependency advisories before any public distribution.
 
-Distinguish user-supplied identity hints from **newly discovered information**. Repeating an employer supplied in the prompt is not discovery. Require accessible sources, short excerpts, timestamps, and identity matching before marking FOUND. Same-name results, unsupported claims, unavailable sources, and identity mismatches remain inconclusive. Deduplicate facts across systems. Keep NOT_RUN, NOT_FOUND_IN_THIS_CHECK, INCONCLUSIVE, and ERROR distinct.
+## Separate future decisions
 
-Discoverability through AI-assisted search does not establish inclusion in model training. Do not draw training edges or imply a model's private training history can be inspected.
+Personal scoring stays deferred: inferred holdings and company reports do not establish personal exposure. Do not implement the older proposed Part B merely because v0.4 adds more clues. Any future score needs explicit authorization, useful coverage accounting, and independent review of its meaning and incentives.
 
-These are two separate experiments, not authorization to connect accounts or deploy this app. Do not add brokers, breaches, automated removal, subscriptions, or broad crawling while evaluating them.
+Company-response import, another mail provider, personal breach-address lookups, background reads, AI/search, or broker/removal integrations need separately designed consent, identity/source validation, minimal retention, and failure behavior. Public search cannot establish a model's private training history. This roadmap authorizes none of those integrations. Commit, push, merge, or deploy only when the user explicitly asks.

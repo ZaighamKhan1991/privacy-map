@@ -1,6 +1,15 @@
-import React, { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useMemo,
+} from 'react';
 import { Platform } from 'react-native';
-import { workspaceReducer, initialState } from './domain/workspace';
+import { workspaceReducer, initialState, Event } from './domain/workspace';
 import {
   browserStorage,
   clearStored,
@@ -8,37 +17,84 @@ import {
   restore,
   STORAGE_KEY,
   saveFailureMarker,
+  savedRecord,
 } from './storage/adapter';
 import { Workspace } from './domain/models';
 import { catalog } from './data/catalog';
 import { demo } from './data/demo';
+import { adoptSaved, allCompanies } from './import/workspace';
+import { workspaceActions } from './domain/requests';
+import { checkCompanyBreaches } from './domain/breaches';
 
 const removedNotice =
   'Saved data was removed in another tab. This tab now uses session memory; Remember is off.';
+const conflictNotice =
+  'Another tab changed the saved workspace while you were editing. Your current changes are kept in this tab; saving is paused. In Settings, reload the saved workspace or explicitly save your current workspace. Neither copy was silently overwritten.';
 function useWorkspaceState() {
-  const [state, dispatch] = useReducer(workspaceReducer, undefined, initialState);
+  const [state, rawDispatch] = useReducer(workspaceReducer, undefined, initialState);
   const [ready, setReady] = useState(false);
   const [remember, setRemember] = useState(false);
+  const [rememberImports, setRememberImports] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const storage = useRef(browserStorage());
-  // Refs revoke writes immediately, including effects queued before a storage event.
-  const canSave = useRef(false);
-  const synced = useRef<string | null>(null);
-  function setSaving(enabled: boolean) {
-    canSave.current = enabled;
-    setRemember(enabled);
+  const current = useRef(state.personal);
+  const currentState = useRef(state);
+  useLayoutEffect(() => {
+    current.current = state.personal;
+    currentState.current = state;
+  }, [state]);
+  function dispatch(event: Event) {
+    // Observe queued user edits before a storage event can arrive in the same React batch.
+    const next = workspaceReducer(currentState.current, event);
+    currentState.current = next;
+    current.current = next.personal;
+    rawDispatch(event);
   }
-  function adopt(workspace: Workspace) {
-    synced.current = JSON.stringify(workspace);
+  const canSave = useRef(false);
+  const canSaveImports = useRef(false);
+  const synced = useRef<string | null>(null);
+  const snapshot = (workspace: Workspace, imports: boolean) =>
+    JSON.stringify(savedRecord(workspace, imports));
+  function setSaving(enabled: boolean, imports = false) {
+    canSave.current = enabled;
+    canSaveImports.current = enabled && imports;
+    setRemember(enabled);
+    setRememberImports(enabled && imports);
+  }
+  function pause(message: string) {
+    setSaving(false);
+    setStorageError(message);
+  }
+  function receive(restored: ReturnType<typeof restore>) {
+    if (!restored.workspace) {
+      synced.current = null;
+      pause(restored.error ?? removedNotice);
+      return;
+    }
+    if (restored.rememberImports !== canSaveImports.current) {
+      pause(
+        'Import-saving consent changed in another tab. Your current workspace remains in this session; saving is paused. Review the saved workspace and storage choices in Settings.',
+      );
+      return;
+    }
+    if (snapshot(current.current, canSaveImports.current) !== synced.current) {
+      pause(conflictNotice);
+      return;
+    }
+    synced.current = snapshot(restored.workspace, restored.rememberImports);
+    const workspace = adoptSaved(current.current, restored.workspace, canSaveImports.current);
+    current.current = workspace;
     dispatch({ type: 'ADOPT', workspace });
+    setStorageError('Personal workspace updated from another tab.');
   }
   useEffect(() => {
     const restored = restore(storage.current);
     const failedEarlier = saveFailureMarker('read');
     if (restored.workspace) {
-      synced.current = JSON.stringify(restored.workspace);
+      synced.current = snapshot(restored.workspace, restored.rememberImports);
+      current.current = restored.workspace;
       dispatch({ type: 'RESTORE', workspace: restored.workspace });
-      setSaving(!failedEarlier);
+      setSaving(!failedEarlier, restored.rememberImports);
     }
     setStorageError(
       restored.error ??
@@ -52,51 +108,40 @@ function useWorkspaceState() {
     if (Platform.OS !== 'web') return;
     function onStorage(event: StorageEvent) {
       if (event.key !== STORAGE_KEY && event.key !== null) return;
-      // Ignore sessionStorage events; synthetic events may omit storageArea.
       if (event.storageArea && event.storageArea !== window.localStorage) return;
-      // Honor revocation even if a later write reached disk before this event was delivered.
       if (event.newValue === null) {
-        setSaving(false);
         synced.current = null;
-        setStorageError(removedNotice);
+        pause(removedNotice);
         return;
       }
-      const restored = restore(storage.current);
-      if (!restored.workspace) {
-        setSaving(false);
-        synced.current = null;
-        setStorageError(restored.error ?? removedNotice);
-      } else if (canSave.current) {
-        adopt(restored.workspace);
-        setStorageError('Personal workspace updated from another tab.');
-      }
+      if (canSave.current) receive(restore(storage.current));
     }
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
+    // The event handler uses refs so it observes current consent and workspace, not mount state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!ready || !remember || !canSave.current) return;
-    // Check disk before writing too: deletion can precede delivery of its storage event.
     const latest = restore(storage.current);
-    if (!latest.workspace) {
-      setSaving(false);
-      synced.current = null;
-      setStorageError(latest.error ?? removedNotice);
+    if (
+      !latest.workspace ||
+      latest.rememberImports !== canSaveImports.current ||
+      snapshot(latest.workspace, latest.rememberImports) !== synced.current
+    ) {
+      receive(latest);
       return;
     }
-    if (JSON.stringify(latest.workspace) !== synced.current) {
-      adopt(latest.workspace);
-      setStorageError('Personal workspace updated from another tab.');
-      return;
-    }
-    if (JSON.stringify(state.personal) === synced.current) return;
-    const error = persist(storage.current, state.personal, true);
+    const next = snapshot(state.personal, canSaveImports.current);
+    if (next === synced.current) return;
+    const error = persist(storage.current, state.personal, true, canSaveImports.current);
     if (error) {
       saveFailureMarker('set');
-      setStorageError(error);
-      setSaving(false);
-    } else synced.current = JSON.stringify(state.personal);
-  }, [ready, remember, state.personal]);
+      pause(error);
+    } else synced.current = next;
+    // Functions consult refs; dependencies are the values that can initiate a save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, remember, rememberImports, state.personal]);
   function removeSavedCopy() {
     setSaving(false);
     const error = clearStored(storage.current);
@@ -106,43 +151,99 @@ function useWorkspaceState() {
       saveFailureMarker('clear');
     }
   }
-  function toggleRemember() {
-    if (remember) {
-      removeSavedCopy();
-      return;
-    }
+  function saveCurrent(imports: boolean) {
     if (Platform.OS !== 'web') {
       setStorageError(
         'Remember on this device is available in the web app. Native currently uses session memory.',
       );
       return;
     }
-    const error = persist(storage.current, state.personal, true);
+    const error = persist(storage.current, current.current, true, imports);
     setStorageError(error);
-    if (error) saveFailureMarker('set');
-    else {
-      synced.current = JSON.stringify(state.personal);
+    if (error) {
+      saveFailureMarker('set');
+      setSaving(false);
+    } else {
+      synced.current = snapshot(current.current, imports);
       saveFailureMarker('clear');
+      setSaving(true, imports);
     }
-    setSaving(!error);
+  }
+  function toggleRemember() {
+    if (remember) removeSavedCopy();
+    else saveCurrent(false);
+  }
+  function toggleRememberImports() {
+    if (!remember) return;
+    const removing = rememberImports;
+    saveCurrent(!rememberImports);
+    if (removing && !canSave.current) {
+      // Revoking consent must not leave the wider saved copy behind on a failed rewrite.
+      const removalError = clearStored(storage.current);
+      setStorageError(
+        removalError ??
+          'Saving imported data is off. The saved workspace was removed because it could not be rewritten. Your current session remains.',
+      );
+      if (!removalError) {
+        synced.current = null;
+        saveFailureMarker('clear');
+      }
+    }
+  }
+  function reloadSaved() {
+    const restored = restore(storage.current);
+    if (!restored.workspace) {
+      pause(restored.error ?? 'No saved workspace is available. Your session has been kept.');
+      return;
+    }
+    current.current = restored.workspace;
+    dispatch({ type: 'ADOPT', workspace: restored.workspace });
+    synced.current = snapshot(restored.workspace, restored.rememberImports);
+    saveFailureMarker('clear');
+    setSaving(true, restored.rememberImports);
+    setStorageError(null);
   }
   function clearAll() {
     removeSavedCopy();
     dispatch({ type: 'CLEAR' });
   }
   const mode = state.mode ?? 'personal';
+  const data = mode === 'demo' ? demo : catalog;
+  const workspace = state[mode];
+  const companies = useMemo(() => allCompanies(workspace, data), [workspace, data]);
+  const selectedCompanies = useMemo(
+    () => companies.filter((c) => workspace.companyIds.includes(c.id)),
+    [companies, workspace.companyIds],
+  );
+  const actions = useMemo(
+    () => workspaceActions(selectedCompanies, data),
+    [selectedCompanies, data],
+  );
+  const breachChecks = useMemo(
+    () =>
+      Object.fromEntries(
+        mode === 'demo' ? [] : selectedCompanies.map((c) => [c.id, checkCompanyBreaches(c)!]),
+      ),
+    [selectedCompanies, mode],
+  );
   return {
     state,
     dispatch,
     ready,
     remember,
+    rememberImports,
     storageError,
     toggleRemember,
+    toggleRememberImports,
     removeSavedCopy,
+    reloadSaved,
     clearAll,
     mode,
-    data: mode === 'demo' ? demo : catalog,
-    workspace: state[mode],
+    data,
+    workspace,
+    companies,
+    actions,
+    breachChecks,
   };
 }
 const WorkspaceContext = createContext<ReturnType<typeof useWorkspaceState> | null>(null);

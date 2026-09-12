@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useWorkspace } from '../../lib/workspace-context';
 import { addedEvidence, validateRelationship } from '../../lib/domain/graph';
-import { Evidence } from '../../lib/domain/models';
+import { importedEvidence, observationLabel } from '../../lib/import/workspace';
+import { CategorySchema, Evidence } from '../../lib/domain/models';
 import {
   Avatar,
   Badge,
@@ -11,25 +12,28 @@ import {
   Button,
   Card,
   Empty,
+  Filters,
   Heading,
   Small,
   styles,
 } from '../../components/ui';
 import EvidencePanel from '../../components/EvidencePanel';
-import ActionCard from '../../components/ActionCard';
+import TaskCard from '../../components/TaskCard';
+import HoldingsCard from '../../components/HoldingsCard';
+import BreachCard from '../../components/BreachCard';
 import Panel from '../../components/Panel';
 
 export default function CompanyDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { mode, data, workspace, dispatch } = useWorkspace();
+  const { mode, data, workspace, dispatch, companies, actions, breachChecks } = useWorkspace();
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const company = data.companies.find((c) => c.id === id && workspace.companyIds.includes(c.id));
+  const company = companies.find((c) => c.id === id && workspace.companyIds.includes(c.id));
   if (!company)
     return (
       <View style={styles.stack}>
-        <Empty title="Company not in this workspace">
+        <Empty level={1} title="Company not in this workspace">
           Choose a company from your current workspace. Sample and personal company details are kept
           separate.
         </Empty>
@@ -41,6 +45,8 @@ export default function CompanyDetail() {
       ? data.evidence.find((e) => e.id === `${company.id}-relationship`)!
       : addedEvidence(company);
   const facts = data.facts.filter((f) => f.companyId === id);
+  const candidate = mode === 'personal' ? workspace.imports?.confirmed[company.id] : undefined;
+  const importSource = candidate ? importedEvidence(company.id, candidate) : null;
   return (
     <View style={styles.stack}>
       <Button
@@ -64,7 +70,9 @@ export default function CompanyDetail() {
         <Body>
           {company.isDemo
             ? 'A labeled sample observation includes this company in the fictional workspace.'
-            : 'You selected this company. No inbox, account, or personal data was inspected.'}
+            : candidate
+              ? `You confirmed a sender-domain suggestion. A trace in ${candidate.origin ? 'your Gmail read' : 'your file'} does not verify an account or current data holding.`
+              : 'You selected this company. No account or personal data holding was verified.'}
         </Body>
         <Button
           label="View relationship evidence"
@@ -72,62 +80,102 @@ export default function CompanyDetail() {
           onPress={() => setEvidence(relationshipSource)}
         />
       </Card>
-      <Heading>What its policy says</Heading>
-      <Body muted>
-        {company.isDemo
-          ? 'The following statements are invented policy examples.'
-          : 'Selected general statements, with their conditions. These summaries are not a complete policy review.'}
-      </Body>
-      {facts.map((fact) => {
-        const source = data.evidence.find((e) => e.id === fact.evidenceId)!;
-        const policyRelationship =
-          fact.recipientCategory &&
-          validateRelationship(
-            {
-              id: `policy-${fact.id}`,
-              from: company.id,
-              to: fact.recipientCategory,
-              kind: 'POLICY_DECLARED',
-              evidenceId: source.id,
-              isDemo: company.isDemo,
-            },
-            [source],
-            mode,
-            facts,
-          );
-        return (
-          <Card key={fact.id}>
-            <Small>
-              {fact.dataCategory}
-              {company.isDemo ? ' · Example' : ''}
-            </Small>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}>
-              <View style={styles.grow}>
-                <Heading level={3}>{fact.question}</Heading>
-              </View>
-              <Badge>{fact.value}</Badge>
-            </View>
-            <Body>{fact.explanation}</Body>
-            <Small>
-              {source.region} · {company.isDemo ? 'Example review' : 'Reviewed'}:{' '}
-              {source.reviewedAt ?? 'Unknown'}
-            </Small>
-            {policyRelationship && (
-              <View style={{ gap: 8 }}>
-                <Badge>Policy layer · general company-declared practice</Badge>
-                <Body>
-                  {company.name} · · · → {fact.recipientCategory}
-                </Body>
-                <Small>
-                  The recipient is a category, not a named company. This is a separate policy
-                  relationship; it does not establish a personal transfer.
-                </Small>
-              </View>
-            )}
-            <Button label="View evidence" onPress={() => setEvidence(source)} />
+      {importSource && (
+        <Card>
+          <Badge>{observationLabel(importSource)}</Badge>
+          <Body>{importSource.claim}</Body>
+          <Small>{importSource.limitations}</Small>
+          <Button label="View import evidence" onPress={() => setEvidence(importSource)} />
+        </Card>
+      )}
+      {candidate && <HoldingsCard candidate={candidate} />}
+      {mode === 'personal' && breachChecks[company.id] && (
+        <BreachCard check={breachChecks[company.id]!} />
+      )}
+      {'reviewed' in company && (
+        <Card>
+          <Heading>Discovered domain · not reviewed</Heading>
+          <Small>
+            This sender domain is separate from our bundled catalog. Its ownership and policies have
+            not been reviewed. Choosing a category is your own label.
+          </Small>
+          <Filters
+            label="Your category"
+            options={['Unknown', ...CategorySchema.options]}
+            value={company.category}
+            onChange={(category) =>
+              dispatch({ type: 'IMPORT_CATEGORY', mode, companyId: company.id, category })
+            }
+          />
+        </Card>
+      )}
+      <View testID="policy-section" style={styles.stack}>
+        <Heading>What its policy says</Heading>
+        <Body muted>
+          {company.isDemo
+            ? 'The following statements are invented policy examples.'
+            : 'Selected general statements, with their conditions. These summaries are not a complete policy review.'}
+        </Body>
+        {!facts.length && (
+          <Card>
+            <Badge>Unknown</Badge>
+            <Body>
+              Policy information not yet reviewed. No privacy facts or external control links have
+              been inferred from this sender domain.
+            </Body>
           </Card>
-        );
-      })}
+        )}
+        {facts.map((fact) => {
+          const source = data.evidence.find((e) => e.id === fact.evidenceId)!;
+          const policyRelationship =
+            fact.recipientCategory &&
+            validateRelationship(
+              {
+                id: `policy-${fact.id}`,
+                from: company.id,
+                to: fact.recipientCategory,
+                kind: 'POLICY_DECLARED',
+                evidenceId: source.id,
+                isDemo: company.isDemo,
+              },
+              [source],
+              mode,
+              facts,
+            );
+          return (
+            <Card key={fact.id}>
+              <Small>
+                {fact.dataCategory}
+                {company.isDemo ? ' · Example' : ''}
+              </Small>
+              <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                <View style={styles.grow}>
+                  <Heading level={3}>{fact.question}</Heading>
+                </View>
+                <Badge>{fact.value}</Badge>
+              </View>
+              <Body>{fact.explanation}</Body>
+              <Small>
+                {source.region} · {company.isDemo ? 'Example review' : 'Reviewed'}:{' '}
+                {source.reviewedAt ?? 'Unknown'}
+              </Small>
+              {policyRelationship && (
+                <View style={{ gap: 8 }}>
+                  <Badge>Policy layer · general company-declared practice</Badge>
+                  <Body>
+                    {company.name} · · · → {fact.recipientCategory}
+                  </Body>
+                  <Small>
+                    The recipient is a category, not a named company. This is a separate policy
+                    relationship; it does not establish a personal transfer.
+                  </Small>
+                </View>
+              )}
+              <Button label="View evidence" onPress={() => setEvidence(source)} />
+            </Card>
+          );
+        })}
+      </View>
       <Card>
         <Heading>What this does not prove</Heading>
         <Body muted>
@@ -137,10 +185,16 @@ export default function CompanyDetail() {
         </Body>
       </Card>
       <Heading>Available actions</Heading>
-      {data.actions
+      {'reviewed' in company && (
+        <Body>
+          Use the service’s app or a bookmark you already trust to find its privacy settings. We
+          have not reviewed a link for this domain.
+        </Body>
+      )}
+      {actions
         .filter((a) => a.companyId === id)
         .map((a) => (
-          <ActionCard key={a.id} action={a} />
+          <TaskCard key={a.id} action={a} />
         ))}
       <Button
         label={sourcesOpen ? 'Hide source details' : 'Expand source details'}
@@ -174,8 +228,9 @@ export default function CompanyDetail() {
       {confirm && (
         <Panel title="Remove this company?" onClose={() => setConfirm(false)}>
           <Body>
-            This stops showing {company.name} and removes its local action progress. It does not
-            delete data held by the company or resolve exposure evidence.
+            This stops showing {company.name} and removes its local action progress and attached
+            import metadata. It does not delete data held by the company or resolve exposure
+            evidence.
           </Body>
           <Button
             label="Remove company"

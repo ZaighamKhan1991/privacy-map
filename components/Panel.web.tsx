@@ -1,3 +1,4 @@
+import StorageNotice from './StorageNotice';
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { Button, Heading, styles } from './ui';
@@ -70,6 +71,7 @@ export default function Panel({ title, onClose, children }: PanelProps) {
             <Heading>{title}</Heading>
             <Button label="Close panel" icon="close" onPress={onClose} />
           </View>
+          <StorageNotice />
           {children}
         </View>
       </div>

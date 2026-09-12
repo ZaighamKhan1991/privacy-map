@@ -11,7 +11,7 @@ const destinations: { label: string; path: '/overview' | '/map' | '/actions'; ic
   { label: 'Actions', path: '/actions', icon: 'actions' },
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { mode, remember, ready, storageError } = useWorkspace();
+  const { mode, remember, rememberImports, ready, storageError } = useWorkspace();
   const path = usePathname();
   const { width } = useWindowDimensions();
   const mobile = width < 720;
@@ -134,8 +134,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {mode === 'demo'
                   ? 'All demo companies, findings, dates, scores, and actions are fictional examples.'
                   : remember
-                    ? 'Saved on this device · No exposure scan connected'
-                    : 'Session only · No exposure scan connected'}
+                    ? rememberImports
+                      ? 'Selections and confirmed import details saved on this device'
+                      : 'Manual selections saved · Import details session-only'
+                    : 'Session only · Personal exposure not checked'}
               </Small>
             </View>
           )}

@@ -1,6 +1,17 @@
-import { ActionStatus, Dataset, Mode, Workspace } from './models';
+import { z } from 'zod';
+import { ActionStatus, ActionStatusSchema, Dataset, Mode, Workspace } from './models';
 import { catalog } from '../data/catalog';
 import { demo } from '../data/demo';
+import {
+  emptyImport,
+  ImportResult,
+  ImportResultSchema,
+  MAX_DOMAINS,
+  DiscoveredCompanySchema,
+  CandidateSchema,
+} from '../import/models';
+import { allCompanies, candidateCompanyId, PersonalWorkspaceSchema } from '../import/workspace';
+import { workspaceActions } from './requests';
 
 export type AppState = { mode: Mode | null; personal: Workspace; demo: Workspace };
 export const emptyWorkspace = (): Workspace => ({ companyIds: [], progress: {} });
@@ -16,6 +27,11 @@ export type Event =
   | { type: 'ACTION'; mode: Mode; actionId: string; status: ActionStatus }
   | { type: 'RESTORE'; workspace: Workspace }
   | { type: 'ADOPT'; workspace: Workspace }
+  | { type: 'IMPORT_RESULT'; mode: Mode; result: ImportResult }
+  | { type: 'IMPORT_CONFIRM' | 'IMPORT_REJECT'; mode: Mode; domain: string }
+  | { type: 'IMPORT_CONFIRM_BATCH'; mode: Mode; candidates: ImportResult['candidates'] }
+  | { type: 'IMPORT_FORGET'; mode: Mode }
+  | { type: 'IMPORT_CATEGORY'; mode: Mode; companyId: string; category: string }
   | { type: 'RESET_DEMO' }
   | { type: 'CLEAR' };
 export function workspaceReducer(state: AppState, event: Event): AppState {
@@ -24,6 +40,135 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
   if (event.type === 'RESET_DEMO') return { ...state, demo: initialState().demo };
   if (event.type === 'RESTORE') return { ...state, mode: 'personal', personal: event.workspace };
   if (event.type === 'ADOPT') return { ...state, personal: event.workspace };
+  if (event.type.startsWith('IMPORT_')) {
+    if (!('mode' in event) || event.mode !== 'personal' || state.mode === 'demo') return state;
+    const workspace = state.personal;
+    const imports = workspace.imports ?? emptyImport();
+    let next: Workspace = workspace;
+    if (event.type === 'IMPORT_RESULT') {
+      const result = ImportResultSchema.safeParse(event.result);
+      if (!result.success) return state;
+      const reviewed = new Set([
+        ...imports.rejectedDomains,
+        ...Object.values(imports.confirmed).map((c) => c.domain),
+      ]);
+      next = {
+        ...workspace,
+        imports: {
+          ...imports,
+          summary: result.data.summary,
+          pending: result.data.candidates.filter((c) => !reviewed.has(c.domain)),
+        },
+      };
+    } else if (event.type === 'IMPORT_CONFIRM_BATCH') {
+      const parsed = z.array(CandidateSchema).min(1).max(MAX_DOMAINS).safeParse(event.candidates);
+      if (!parsed.success) return state;
+      const batch = parsed.data;
+      const pendingByDomain = new Map(
+        imports.pending.map((c) => [c.domain, CandidateSchema.parse(c)]),
+      );
+      if (
+        new Set(batch.map((c) => c.domain)).size !== batch.length ||
+        Object.keys(imports.confirmed).length + batch.length > MAX_DOMAINS ||
+        batch.some((c) => JSON.stringify(pendingByDomain.get(c.domain)) !== JSON.stringify(c))
+      )
+        return state;
+      const companyIds = new Set(workspace.companyIds),
+        importedOnlyIds = new Set(imports.importedOnlyIds);
+      const discovered = new Map(imports.discovered.map((c) => [c.id, c]));
+      const confirmed = { ...imports.confirmed };
+      for (const candidate of batch) {
+        const id = candidateCompanyId(candidate);
+        if (!companyIds.has(id)) importedOnlyIds.add(id);
+        companyIds.add(id);
+        confirmed[id] = candidate;
+        pendingByDomain.delete(candidate.domain);
+        if (!catalog.companies.some((c) => c.id === id))
+          discovered.set(
+            id,
+            DiscoveredCompanySchema.parse({
+              id,
+              name: candidate.domain,
+              domain: candidate.domain,
+              parent: 'Not reviewed',
+              category: 'Unknown',
+              isDemo: false,
+              reviewed: false,
+            }),
+          );
+      }
+      next = {
+        ...workspace,
+        companyIds: [...companyIds],
+        imports: {
+          ...imports,
+          confirmed,
+          importedOnlyIds: [...importedOnlyIds],
+          discovered: [...discovered.values()],
+          pending: [...pendingByDomain.values()],
+        },
+      };
+    } else if (event.type === 'IMPORT_FORGET') {
+      next = { ...workspace, imports: { ...imports, pending: [], summary: null } };
+    } else if (event.type === 'IMPORT_CATEGORY') {
+      const company = imports.discovered.find((c) => c.id === event.companyId);
+      if (!company) return state;
+      const parsed = DiscoveredCompanySchema.safeParse({ ...company, category: event.category });
+      if (!parsed.success) return state;
+      next = {
+        ...workspace,
+        imports: {
+          ...imports,
+          discovered: imports.discovered.map((c) => (c.id === company.id ? parsed.data : c)),
+        },
+      };
+    } else if (event.type === 'IMPORT_CONFIRM' || event.type === 'IMPORT_REJECT') {
+      const candidate = imports.pending.find((c) => c.domain === event.domain);
+      if (!candidate) return state;
+      const pending = imports.pending.filter((c) => c.domain !== event.domain);
+      if (event.type === 'IMPORT_REJECT') {
+        next = {
+          ...workspace,
+          imports: {
+            ...imports,
+            pending,
+            rejectedDomains: [...imports.rejectedDomains, candidate.domain],
+          },
+        };
+      } else {
+        if (Object.keys(imports.confirmed).length >= MAX_DOMAINS) return state;
+        const id = candidateCompanyId(candidate);
+        const exists = workspace.companyIds.includes(id);
+        const known = catalog.companies.some((c) => c.id === id);
+        next = {
+          ...workspace,
+          companyIds: exists ? workspace.companyIds : [...workspace.companyIds, id],
+          imports: {
+            ...imports,
+            pending,
+            confirmed: { ...imports.confirmed, [id]: candidate },
+            importedOnlyIds: exists ? imports.importedOnlyIds : [...imports.importedOnlyIds, id],
+            discovered: known
+              ? imports.discovered
+              : [
+                  ...imports.discovered,
+                  {
+                    id,
+                    name: candidate.domain,
+                    domain: candidate.domain,
+                    parent: 'Not reviewed',
+                    category: 'Unknown',
+                    isDemo: false,
+                    reviewed: false,
+                  },
+                ],
+          },
+        };
+      }
+    }
+    const validated = PersonalWorkspaceSchema.safeParse(next);
+    return validated.success ? { ...state, personal: validated.data } : state;
+  }
   // Also reject stale personal controls after the active workspace changes to demo.
   if (
     (event.type === 'ADD' || event.type === 'REMOVE') &&
@@ -32,7 +177,7 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
     return state;
   if (event.type === 'ADD') {
     if (
-      !catalog.companies.some((c) => c.id === event.companyId) ||
+      !allCompanies(state.personal, catalog).some((c) => c.id === event.companyId) ||
       state.personal.companyIds.includes(event.companyId)
     )
       return state;
@@ -43,20 +188,47 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
   }
   if (event.type === 'REMOVE') {
     const progress = { ...state.personal.progress };
-    for (const action of catalog.actions.filter((a) => a.companyId === event.companyId))
+    for (const action of workspaceActions(allCompanies(state.personal, catalog), catalog).filter(
+      (a) => a.companyId === event.companyId,
+    ))
       delete progress[action.id];
     return {
       ...state,
       personal: {
+        ...state.personal,
         companyIds: state.personal.companyIds.filter((id) => id !== event.companyId),
         progress,
+        ...(state.personal.imports
+          ? {
+              imports: {
+                ...state.personal.imports,
+                discovered: state.personal.imports.discovered.filter(
+                  (c) => c.id !== event.companyId,
+                ),
+                confirmed: Object.fromEntries(
+                  Object.entries(state.personal.imports.confirmed).filter(
+                    ([id]) => id !== event.companyId,
+                  ),
+                ),
+                importedOnlyIds: state.personal.imports.importedOnlyIds.filter(
+                  (id) => id !== event.companyId,
+                ),
+              },
+            }
+          : {}),
       },
     };
   }
+  if (event.type !== 'ACTION') return state;
+  if (!ActionStatusSchema.safeParse(event.status).success) return state;
   const workspace = state[event.mode];
   const data = event.mode === 'demo' ? demo : catalog;
-  const action = data.actions.find((a) => a.id === event.actionId);
+  if (state.mode !== null && state.mode !== event.mode) return state;
+  const action = workspaceActions(allCompanies(workspace, data), data).find(
+    (a) => a.id === event.actionId,
+  );
   if (!action || !workspace.companyIds.includes(action.companyId)) return state;
+  if ('requestKind' in action && event.status === 'OPENED') return state;
   // Opening instructions cannot demote a self-marked completed task.
   if (
     ['OPENED', 'OPEN_REQUESTED'].includes(event.status) &&
@@ -69,8 +241,10 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
   };
 }
 export function workspaceCounts(workspace: Workspace, data: Dataset) {
-  const companies = data.companies.filter((c) => workspace.companyIds.includes(c.id));
-  const actions = data.actions.filter((a) => companies.some((c) => c.id === a.companyId));
+  const companies = allCompanies(workspace, data).filter((c) =>
+    workspace.companyIds.includes(c.id),
+  );
+  const actions = workspaceActions(companies, data);
   return {
     companies: companies.length,
     actions: actions.length,

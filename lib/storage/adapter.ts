@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { ActionStatusSchema, Workspace } from '../domain/models';
+import { Workspace } from '../domain/models';
+import { PersonalWorkspaceSchema } from '../import/workspace';
+import { emptyImport } from '../import/models';
 import { catalog } from '../data/catalog';
+import { requestCompany } from '../domain/requests';
 
-export const STORAGE_KEY = 'privacy-map:personal:v1';
+export const LEGACY_STORAGE_KEY = 'privacy-map:personal:v1';
+export const STORAGE_KEY = 'privacy-map:personal:v2';
 export const SAVE_FAILURE_KEY = 'privacy-map:save-failed:v1';
 // A per-tab boolean, never company IDs or progress. Best effort if sessionStorage is blocked.
 export function saveFailureMarker(operation: 'read' | 'set' | 'clear'): boolean {
@@ -20,26 +24,46 @@ export interface StorageAdapter {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
-export const SavedSchema = z
-  .object({
-    version: z.literal(1),
-    remember: z.literal(true),
-    companyIds: z
-      .array(z.string())
-      .max(catalog.companies.length)
-      .refine(
-        (ids) =>
-          new Set(ids).size === ids.length &&
-          ids.every((id) => catalog.companies.some((c) => c.id === id)),
-      ),
-    progress: z.record(z.string(), ActionStatusSchema),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    for (const id of Object.keys(value.progress))
-      if (!catalog.actions.some((a) => a.id === id && value.companyIds.includes(a.companyId)))
-        ctx.addIssue({ code: 'custom', message: 'Unknown or unselected action.' });
+export const SavedSchema = PersonalWorkspaceSchema.safeExtend({
+  version: z.literal(2),
+  remember: z.literal(true),
+  rememberImports: z.boolean(),
+}).superRefine((value, ctx) => {
+  if (
+    !value.rememberImports &&
+    (value.imports || value.companyIds.some((id) => !catalog.companies.some((c) => c.id === id)))
+  )
+    ctx.addIssue({ code: 'custom', message: 'Import data needs separate consent.' });
+  if (value.imports && (value.imports.pending.length || value.imports.summary !== null))
+    ctx.addIssue({
+      code: 'custom',
+      message: 'The review queue and parse summary are always session-only.',
+    });
+});
+export function savedRecord(workspace: Workspace, rememberImports = false) {
+  PersonalWorkspaceSchema.parse(workspace);
+  const imports = workspace.imports ?? emptyImport();
+  const companyIds = rememberImports
+    ? workspace.companyIds
+    : workspace.companyIds.filter(
+        (id) => !imports.importedOnlyIds.includes(id) && catalog.companies.some((c) => c.id === id),
+      );
+  const progress = Object.fromEntries(
+    Object.entries(workspace.progress).filter(
+      ([id]) =>
+        catalog.actions.some((a) => a.id === id && companyIds.includes(a.companyId)) ||
+        !!requestCompany(id, companyIds),
+    ),
+  );
+  return SavedSchema.parse({
+    version: 2,
+    remember: true,
+    rememberImports,
+    companyIds,
+    progress,
+    ...(rememberImports ? { imports: { ...imports, pending: [], summary: null } } : {}),
   });
+}
 export function browserStorage(): StorageAdapter {
   return {
     getItem: (key) => {
@@ -59,16 +83,34 @@ export function browserStorage(): StorageAdapter {
 }
 export function restore(storage: StorageAdapter): {
   workspace: Workspace | null;
+  rememberImports: boolean;
   error: string | null;
 } {
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (raw === null) return { workspace: null, error: null };
+    if (raw === null)
+      return {
+        workspace: null,
+        rememberImports: false,
+        error:
+          storage.getItem(LEGACY_STORAGE_KEY) !== null
+            ? 'A v0.1 saved workspace was found. It was not loaded or migrated because import storage needs new consent. Start a fresh workspace; Remove saved copy deletes the old record.'
+            : null,
+      };
     const saved = SavedSchema.parse(JSON.parse(raw));
-    return { workspace: { companyIds: saved.companyIds, progress: saved.progress }, error: null };
+    return {
+      workspace: {
+        companyIds: saved.companyIds,
+        progress: saved.progress,
+        ...(saved.imports ? { imports: saved.imports } : {}),
+      },
+      rememberImports: saved.rememberImports,
+      error: null,
+    };
   } catch {
     return {
       workspace: null,
+      rememberImports: false,
       error:
         'Saved data could not be read. You are using a fresh session. Clear app data in Settings to remove an unreadable copy.',
     };
@@ -78,10 +120,11 @@ export function persist(
   storage: StorageAdapter,
   workspace: Workspace,
   remember: boolean,
+  rememberImports = false,
 ): string | null {
   if (!remember) return null;
   try {
-    const saved = SavedSchema.parse({ version: 1, remember: true, ...workspace });
+    const saved = savedRecord(workspace, rememberImports);
     storage.setItem(STORAGE_KEY, JSON.stringify(saved));
     return null;
   } catch {
@@ -91,6 +134,7 @@ export function persist(
 export function clearStored(storage: StorageAdapter): string | null {
   try {
     storage.removeItem(STORAGE_KEY);
+    storage.removeItem(LEGACY_STORAGE_KEY);
     return null;
   } catch {
     return 'The saved copy could not be removed. Allow browser storage and retry Clear all app data, or remove this site’s data in your browser settings.';

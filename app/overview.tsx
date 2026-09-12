@@ -8,6 +8,7 @@ import { Badge, Body, Button, Card, colors, Heading, Icon, Small, styles } from 
 import ActionCard from '../components/ActionCard';
 import Panel from '../components/Panel';
 import EvidencePanel from '../components/EvidencePanel';
+import FootprintSummary from '../components/FootprintSummary';
 
 export default function Overview() {
   const { data, mode, workspace } = useWorkspace();
@@ -23,6 +24,20 @@ export default function Overview() {
     )
     .slice(0, 3);
   const brokers = data.assessments.filter((a) => a.kind === 'BROKER' && a.outcome === 'FOUND');
+  if (mode === 'personal')
+    return (
+      <View style={styles.stack}>
+        <Heading level={1}>Your privacy overview</Heading>
+        <FootprintSummary wide={false} />
+        <View style={styles.row}>
+          <Button label="Import mail export" onPress={() => router.push('/import')} />
+          <Button label="Explore map" onPress={() => router.push('/map')} />
+          <Button label="View companies" onPress={() => router.push('/map?view=list')} />
+          <Button label="View AI Privacy" variant="quiet" onPress={() => router.push('/ai')} />
+        </View>
+        <Small>AI · Brokers · Personal breach inclusion: Not checked</Small>
+      </View>
+    );
   return (
     <View style={styles.stack}>
       <Text style={styles.eyebrow}>
@@ -32,10 +47,10 @@ export default function Overview() {
       <Body muted>
         {mode === 'demo'
           ? 'Explore this fictional footprint, follow its evidence, and practice taking action.'
-          : `You have added ${counts.companies} ${counts.companies === 1 ? 'company' : 'companies'}. Review their policies and privacy controls below. Exposure scanning is not connected.`}
+          : `You have added ${counts.companies} ${counts.companies === 1 ? 'company' : 'companies'}. Review mail clues, possible holdings, public company breach history, and your next request below.`}
       </Body>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20 }}>
-        <Card style={{ flex: 1.2, backgroundColor: '#EDF2E9' }}>
+        <Card style={{ flex: wide ? 1.2 : undefined, backgroundColor: '#EDF2E9' }}>
           <Small>{mode === 'demo' ? 'SAMPLE PRIVACY SCORE' : 'PRIVACY SCORE'}</Small>
           <Text
             style={{
@@ -70,7 +85,7 @@ export default function Overview() {
             />
           )}
         </Card>
-        <Card style={{ flex: 1 }}>
+        <Card style={{ flex: wide ? 1 : undefined }}>
           <View style={styles.row}>
             <Icon name="map" />
             <Heading>Your company map</Heading>
@@ -131,35 +146,41 @@ export default function Overview() {
         ) : (
           <Badge>Brokers · Not checked</Badge>
         )}
-        <Badge>Breaches · Not checked</Badge>
+        <Badge>
+          {mode === 'demo' ? 'Breaches · Not checked' : 'Personal breach inclusion · Not checked'}
+        </Badge>
       </View>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Heading>Small steps, on your terms</Heading>
-        <Button label="All actions" variant="quiet" onPress={() => router.push('/actions')} />
-      </View>
-      <Small>
-        Progress records your choices. It does not verify deletion or change an exposure score.
-      </Small>
-      {nextActions.map((action) => (
-        <ActionCard key={action.id} action={action} />
-      ))}
-      {!nextActions.length && (
-        <Card>
-          <Heading>
-            {counts.companies
-              ? 'You’ve reviewed your current tasks'
-              : 'Your workspace is ready to begin'}
-          </Heading>
-          <Body muted>
-            {counts.companies
-              ? 'You can reopen a task any time. No exposure result has changed.'
-              : 'Add a company to get a policy summary and a practical review step.'}
-          </Body>
-          <Button
-            label={counts.companies ? 'Review completed actions' : 'Add companies'}
-            onPress={() => router.push(counts.companies ? '/actions' : '/setup')}
-          />
-        </Card>
+      {mode === 'demo' && (
+        <>
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Heading>Small steps, on your terms</Heading>
+            <Button label="All actions" variant="quiet" onPress={() => router.push('/actions')} />
+          </View>
+          <Small>
+            Progress records your choices. It does not verify deletion or change an exposure score.
+          </Small>
+          {nextActions.map((action) => (
+            <ActionCard key={action.id} action={action} />
+          ))}
+          {!nextActions.length && (
+            <Card>
+              <Heading>
+                {counts.companies
+                  ? 'No outstanding tasks in this view'
+                  : 'Your workspace is ready to begin'}
+              </Heading>
+              <Body muted>
+                {counts.companies
+                  ? 'Some discovered domains have no reviewed actions yet. You can inspect each company from your map; no exposure result has changed.'
+                  : 'Add a company to get a policy summary and a practical review step.'}
+              </Body>
+              <Button
+                label={counts.companies ? 'Review completed actions' : 'Add companies'}
+                onPress={() => router.push(counts.companies ? '/actions' : '/setup')}
+              />
+            </Card>
+          )}
+        </>
       )}
       {panel === 'score' && (
         <Panel title="Sample score calculation" onClose={() => setPanel(null)}>

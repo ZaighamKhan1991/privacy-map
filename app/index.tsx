@@ -87,10 +87,10 @@ export default function Welcome() {
         />
       )}
       <Small>
-        No signup. No inbox access in this version. Your company selections stay in your browser
-        session unless you choose to remember them.
+        No signup. Optional Gmail header access with your permission. Your company selections stay
+        in your browser session unless you choose to remember them.
       </Small>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>PRIVACY MAP / V0.1</Text>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>PRIVACY MAP / V0.4.1</Text>
     </View>
   );
 }

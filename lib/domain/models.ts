@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DiscoveredCompany, ImportWorkspace } from '../import/models';
 
 export const ModeSchema = z.enum(['demo', 'personal']);
 export type Mode = z.infer<typeof ModeSchema>;
@@ -44,11 +45,35 @@ export const EvidenceSchema = z
     rationale: z.string(),
     limitations: z.string(),
     isDemo: z.boolean(),
+    observationMethod: z.enum(['MAIL_EXPORT', 'GMAIL_API']).optional(),
   })
   .strict()
   .superRefine((e, ctx) => {
-    if ((e.sourceKind === 'SIMULATED' || e.sourceKind === 'OBSERVED') && !e.isDemo)
-      ctx.addIssue({ code: 'custom', message: 'Observations are sample-only in v0.1.' });
+    if (
+      e.observationMethod &&
+      (e.sourceKind !== 'OBSERVED' || e.isDemo || e.scope !== 'USER_SPECIFIC')
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Mail provenance belongs to personal observations only.',
+      });
+    if (e.sourceKind === 'SIMULATED' && !e.isDemo)
+      ctx.addIssue({ code: 'custom', message: 'Simulations are demo-only.' });
+    if (
+      e.sourceKind === 'OBSERVED' &&
+      !e.isDemo &&
+      (e.scope !== 'USER_SPECIFIC' ||
+        !e.id.startsWith('imported-') ||
+        e.url !== null ||
+        e.excerpt !== null ||
+        !e.retrievedAt ||
+        e.reviewedAt !== null ||
+        e.publishedAt !== null)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Personal observations must be minimal mail-discovery metadata.',
+      });
     if (
       e.sourceKind === 'OFFICIAL_POLICY' &&
       (e.isDemo || e.scope !== 'GENERAL_POLICY' || !e.url || !e.reviewedAt || !e.excerpt)
@@ -91,6 +116,7 @@ export const CompanySchema = z
   })
   .strict();
 export type Company = z.infer<typeof CompanySchema>;
+export type WorkspaceCompany = Company | DiscoveredCompany;
 export const ActionSchema = z
   .object({
     id: z.string(),
@@ -166,13 +192,23 @@ export const RelationshipSchema = z
     id: z.string(),
     from: z.string(),
     to: z.string(),
-    kind: z.enum(['USER_ADDED', 'SAMPLE_OBSERVED', 'POLICY_DECLARED', 'UNKNOWN']),
+    kind: z.enum([
+      'USER_ADDED',
+      'IMPORTED_CANDIDATE',
+      'SAMPLE_OBSERVED',
+      'POLICY_DECLARED',
+      'UNKNOWN',
+    ]),
     evidenceId: z.string(),
     isDemo: z.boolean(),
   })
   .strict();
 export type Relationship = z.infer<typeof RelationshipSchema>;
-export type Workspace = { companyIds: string[]; progress: Record<string, ActionStatus> };
+export type Workspace = {
+  companyIds: string[];
+  progress: Record<string, ActionStatus>;
+  imports?: ImportWorkspace;
+};
 export type Dataset = {
   companies: Company[];
   evidence: Evidence[];
@@ -194,6 +230,8 @@ export function validateDataset(data: Dataset, mode: Mode): Dataset {
     })
     .strict()
     .parse(data);
+  if (mode === 'personal' && parsed.evidence.some((e) => e.sourceKind === 'OBSERVED'))
+    throw new Error('Imported observations belong to workspace state, not the bundled catalog.');
   for (const records of Object.values(parsed)) {
     if (new Set(records.map((r) => r.id)).size !== records.length)
       throw new Error('Duplicate dataset IDs.');

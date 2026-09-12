@@ -6,8 +6,18 @@ import { Badge, Body, Button, Card, Heading, Small, styles } from '../components
 import Panel from '../components/Panel';
 
 export default function Settings() {
-  const { mode, remember, toggleRemember, removeSavedCopy, clearAll, dispatch } = useWorkspace();
-  const [confirm, setConfirm] = useState<'clear' | 'demo' | null>(null);
+  const {
+    mode,
+    remember,
+    rememberImports,
+    toggleRemember,
+    toggleRememberImports,
+    removeSavedCopy,
+    reloadSaved,
+    clearAll,
+    dispatch,
+  } = useWorkspace();
+  const [confirm, setConfirm] = useState<'clear' | 'demo' | 'reload' | null>(null);
   return (
     <View style={styles.stack}>
       <Heading level={1}>Your workspace, your choice.</Heading>
@@ -38,16 +48,27 @@ export default function Settings() {
         <Button label="Welcome screen" variant="quiet" onPress={() => router.push('/')} />
       </Card>
       <Card>
+        <Heading>Discover companies from your own records</Heading>
+        <Body>
+          Choose a downloaded mail export or connect Gmail with your permission. Review each
+          suggestion and attach evidence to companies you confirm.
+        </Body>
+        <Button label="Import mail export" onPress={() => router.push('/import')} />
+        <Button label="Connect Gmail" onPress={() => router.push('/import?source=gmail')} />
+      </Card>
+      <Card>
         <Heading>Local storage</Heading>
         <Badge>{remember ? 'Remembering personal workspace' : 'Session only by default'}</Badge>
         <Body>
-          Privacy Map keeps your selected company IDs and task progress in memory. Demo progress is
-          always session-only. No name, email, phone number, or account credentials are requested.
+          Privacy Map keeps your selections and task progress in memory. Demo progress is always
+          session-only. Mail discovery reads a local export or Gmail headers after your permission.
+          Gmail access tokens stay only in page memory, never in saved workspace data.
         </Body>
         <Body muted>
-          If you opt in, only personal company IDs and action status are saved in this browser’s
-          local storage. Ordinary local storage is not encrypted secret storage. It is not shared
-          with other devices.
+          Remember saves manual catalog selections and their action status in this browser’s local
+          storage. Confirmed imports, including catalog companies added only through import, need
+          the separate choice below. Local storage is not encrypted and is not shared with other
+          devices.
         </Body>
         <Button
           label={remember ? 'Turn off Remember on this device' : 'Remember on this device'}
@@ -57,13 +78,42 @@ export default function Settings() {
         <Small>
           Turning this off removes the saved copy and keeps your current in-memory session. Without
           a saved copy, reloading starts a new personal workspace. Native persistence is unavailable
-          in v0.1.
+          in this version.
         </Small>
         {!remember && <Button label="Remove saved copy" onPress={removeSavedCopy} />}
+        <Button label="Reload saved workspace" onPress={() => setConfirm('reload')} />
         <Small>
-          Saved tabs share personal selections and progress. Changes from another saved tab replace
-          this tab’s saved workspace. Removing the saved copy turns Remember off in other tabs;
-          their in-memory sessions remain until closed or cleared.
+          Enabling saving replaces the previous saved copy with your current workspace. Reload the
+          saved workspace first if you want to use that copy.
+        </Small>
+        <Heading>Save import details separately</Heading>
+        <Body>
+          Confirmed sender domains can reveal sensitive relationships. This separate choice saves
+          discovered domains, your category labels, observed signal classes and count, import dates,
+          Gmail read scope when applicable, and rejected domains. This choice applies to file
+          imports and Gmail suggestions. Subjects, addresses before the @ sign, message bodies,
+          filenames, the review queue, and parse summaries are never saved.
+        </Body>
+        <Button
+          label={
+            rememberImports
+              ? 'Stop saving import details'
+              : 'Save confirmed import details on this device'
+          }
+          selected={rememberImports}
+          disabled={!remember}
+          onPress={toggleRememberImports}
+        />
+        <Small>
+          {rememberImports
+            ? 'Import saving is on. Turning it off removes import details from the saved copy while keeping this session.'
+            : 'Import saving is off. Enable Remember first, then make this separate choice if you want it.'}
+        </Small>
+        <Small>
+          Saved tabs share personal selections and progress. Changes from another saved tab update
+          this tab when there are no pending saved edits. Conflicts preserve your current session
+          and pause saving instead of silently discarding edits. Removing the saved copy turns
+          Remember off in other tabs; their in-memory sessions remain until closed or cleared.
         </Small>
         <Small>
           Opening a company puts its ID in the page URL and browser history. Clear all app data does
@@ -75,44 +125,64 @@ export default function Settings() {
         <Button label="Reset demo" onPress={() => setConfirm('demo')} />
         <Button label="Clear all app data" variant="danger" onPress={() => setConfirm('clear')} />
         <Small>
-          Only Privacy Map’s own saved record is removed. Other browser data is left alone.
+          Only Privacy Map’s v1/v2 saved records and this tab’s save-failure marker are removed.
+          Other browser data and your original export file are left alone.
         </Small>
       </Card>
       <Card>
         <Heading>About Privacy Map</Heading>
-        <Small>Version 0.1.0</Small>
+        <Small>Version 0.4.1 · Clearer tables</Small>
         <Body>
-          A small workspace for manually tracking companies, reading selected public policy facts,
-          and recording your own privacy steps.
+          A small workspace for tracking companies you select or confirm from mail records, reading
+          selected public policy facts, estimating possible holdings from mail patterns, comparing
+          company domains with a bundled public breach list, and preparing request templates.
         </Body>
         <Body muted>
           Demo findings, sources, scores, dates, and companies are fictional. Personal exposure
-          scores are not assessed. AI, broker, breach, inbox, and removal integrations are not
-          connected. There is no login, analytics, advertising, or background scan.
+          scores are not assessed. Company breach reports do not establish your inclusion. AI,
+          broker, personal breach-address checks, and removal integrations are not connected. Gmail
+          header access is available with explicit Google permission and app-owner setup. Local file
+          import is available on web. There is no login, analytics, advertising, or background scan.
         </Body>
         <Small>
-          Possible next experiment: a private, consented Gmail sender-metadata review, followed
-          separately by one consented AI-assisted search check. Neither is available here.
+          Next: review a company’s mail clues and prepare a data-access request to learn more.
+          Request contacts are unverified guesses. Fill placeholders in your own mail app; Privacy
+          Map never collects your identity details or sends a request.
         </Small>
       </Card>
       {confirm && (
         <Panel
-          title={confirm === 'clear' ? 'Clear all app data?' : 'Reset demo?'}
+          title={
+            confirm === 'clear'
+              ? 'Clear all app data?'
+              : confirm === 'reload'
+                ? 'Reload saved workspace?'
+                : 'Reset demo?'
+          }
           onClose={() => setConfirm(null)}
         >
           <Body>
             {confirm === 'clear'
-              ? 'Remove personal selections, action progress, the saved personal workspace, and current demo progress. This cannot be undone and does not delete any data held by companies.'
-              : 'Restore the fictional company set and clear its example action progress. Personal data will be kept.'}
+              ? 'Remove personal selections, action progress, all import metadata and decisions, saved personal data, and current demo progress. This cannot be undone. Your original file and data held by companies are unchanged.'
+              : confirm === 'reload'
+                ? 'Replace your current personal session, including unsaved imports and decisions, with the saved workspace. Unsaved changes will be discarded. The saved consent choices will apply.'
+                : 'Restore the fictional company set and clear its example action progress. Personal data will be kept.'}
           </Body>
           <Button
-            label={confirm === 'clear' ? 'Confirm clear all app data' : 'Confirm reset demo'}
+            label={
+              confirm === 'clear'
+                ? 'Confirm clear all app data'
+                : confirm === 'reload'
+                  ? 'Confirm reload saved workspace'
+                  : 'Confirm reset demo'
+            }
             variant="danger"
             onPress={() => {
               if (confirm === 'clear') {
                 clearAll();
                 router.replace('/');
-              } else dispatch({ type: 'RESET_DEMO' });
+              } else if (confirm === 'reload') reloadSaved();
+              else dispatch({ type: 'RESET_DEMO' });
               setConfirm(null);
             }}
           />

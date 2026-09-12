@@ -369,7 +369,8 @@ export const catalog: Dataset = validateDataset(
       system: 'Unavailable provider',
       outcome: 'NOT_RUN',
       checkedAt: null,
-      explanation: 'Exposure scanning is not connected in v0.1.',
+      explanation:
+        'Personal exposure scanning has not run. A separate local breach-list comparison can describe company history only.',
       evidenceId: null,
       isDemo: false,
     })),
