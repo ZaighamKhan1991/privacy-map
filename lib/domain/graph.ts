@@ -126,6 +126,7 @@ export type GraphNode = {
   count: number;
   company: WorkspaceCompany | null;
   imported?: boolean;
+  knowledgeUnits?: number;
   breached?: boolean;
   group?: string;
   memberIds?: string[];

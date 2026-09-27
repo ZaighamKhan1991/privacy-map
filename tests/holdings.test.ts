@@ -5,6 +5,7 @@ import { classifySubject, parseMbox } from '../lib/import/mbox';
 import { resultFor } from './import-fixture';
 
 const expected: Record<Signal, Record<string, string>> = {
+  CREDENTIAL_SAVED: { ACCOUNT: 'LIKELY' },
   ACCOUNT_RECOVERY: { EMAIL: 'LIKELY', ACCOUNT: 'LIKELY' },
   POLICY_NOTICE: { EMAIL: 'LIKELY', ACCOUNT: 'POSSIBLE' },
   SHIPPING: { EMAIL: 'LIKELY', POSTAL_ADDRESS: 'LIKELY' },
@@ -51,19 +52,19 @@ it('accepts legacy records using only their known signal and rejects inconsisten
 });
 it('retains the union across messages without keeping the subject and recognizes shipping first', async () => {
   for (const subject of [
-    'HAS SHIPPED',
-    'out for delivery',
-    'your delivery',
-    'tracking number',
-    'on its way',
+    'Your order HAS SHIPPED',
+    'Your parcel is out for delivery',
+    'Your delivery',
+    'Your tracking number: FN123',
+    'Your order is on its way',
   ])
-    expect(classifySubject(`Your order ${subject}`)).toBe('SHIPPING');
+    expect(classifySubject(subject)).toBe('SHIPPING');
   const text = [
     'Your order has shipped',
-    'Receipt',
+    'Your receipt',
     'Password reset',
-    'Welcome to',
-    'Privacy policy',
+    'Welcome to FableNest',
+    'Privacy policy update',
     'Newsletter',
   ]
     .map(
@@ -72,7 +73,9 @@ it('retains the union across messages without keeping the subject and recognizes
     )
     .join('');
   const result = await parseMbox(new Blob([text]).stream(), { importedAt: '2026-09-09' });
-  expect(result.candidates[0]?.signals).toEqual(canonicalSignals([...SignalSchema.options]));
+  expect(result.candidates[0]?.signals).toEqual(
+    canonicalSignals([...SignalSchema.exclude(['CREDENTIAL_SAVED']).options]),
+  );
   expect(result.candidates[0]?.signal).toBe('ACCOUNT_RECOVERY');
   expect(JSON.stringify(result)).not.toMatch(/sender@|Private body|Your order/);
 });

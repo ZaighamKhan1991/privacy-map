@@ -1,3 +1,4 @@
+import { continueImportNavigation } from './helpers';
 import { expect, Page, test } from '@playwright/test';
 import { discoveredId } from '../lib/data/senders';
 import { INFERENCE_CAPTION } from '../lib/presentation/holdings';
@@ -6,7 +7,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const message = (domain: string, subject: string) =>
   `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: PRIVATE_SENDER@${domain}\nSubject: ${subject} PRIVATE_SUBJECT\n\nPRIVATE_BODY\n`;
 const pick = (page: Page, text: string) =>
-  page.getByLabel('Choose your mail export (.mbox)').setInputFiles({
+  page.getByLabel('Choose your mail file (MBOX, with or without an extension)').setInputFiles({
     name: 'PRIVATE_FILENAME.mbox',
     mimeType: 'application/mbox',
     buffer: Buffer.from(text),
@@ -55,11 +56,11 @@ test('inferences, exact bulk review, company breach history and requests work of
   await pick(
     page,
     message('acme.example', 'Your order has shipped') +
-      message('acme.example', 'Receipt') +
+      message('acme.example', 'Your receipt') +
       message('adobe.com', 'Password reset') +
       message('newsletter.example', 'Hello'),
   );
-  await expect(button(page, 'Confirm all 2 strong matches')).toBeVisible();
+  await expect(button(page, 'Add these 2 companies to my map')).toBeVisible();
   await expect(page.getByText('Likely holds: your postal address', { exact: true })).toBeVisible();
   for (const table of await page
     .getByRole('table', { name: INFERENCE_CAPTION, exact: true })
@@ -67,20 +68,16 @@ test('inferences, exact bulk review, company breach history and requests work of
     await expect(table.locator('caption')).toHaveCount(1);
     await expect(table.locator('caption')).toBeVisible();
   }
-  await button(page, 'Confirm all 2 strong matches').click();
-  const panel = page.getByRole('dialog');
-  await expect(panel).toContainText('acme.example');
-  await expect(panel).toContainText('adobe.com');
-  await expect(panel).not.toContainText('newsletter.example');
-  await button(page, 'Keep reviewing').click();
-  await expect(button(page, 'Confirm acme.example')).toBeVisible();
-  await page.getByLabel('Filter sender domains').fill('acme');
-  await expect(button(page, 'Confirm 1 filtered matches')).toBeVisible();
-  await page.getByLabel('Filter sender domains').fill('');
-  await button(page, 'Confirm all 2 strong matches').click();
-  await button(page, 'Confirm these 2 suggestions').click();
-  await expect(button(page, 'Confirm acme.example')).toHaveCount(0);
+  await expect(button(page, 'Select acme.example')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Select adobe.com')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Select newsletter.example')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByLabel('Filter site domains').fill('acme');
+  await expect(button(page, 'Clear selection')).toBeVisible();
+  await page.getByLabel('Filter site domains').fill('');
+  await button(page, 'Add these 2 companies to my map').click();
+  await expect(button(page, 'Add acme.example')).toHaveCount(0);
   await button(page, 'View my map').click();
+  await continueImportNavigation(page);
   await expect(
     page.getByTestId('graph-canvas').locator('line[stroke-dasharray="2 4"]'),
   ).toHaveCount(2);
@@ -101,6 +98,7 @@ test('inferences, exact bulk review, company breach history and requests work of
   await reports.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('company-breach.png') });
   await button(page, 'Prepare data request for adobe.com').click();
+  const panel = page.getByRole('dialog');
   await expect(panel).toContainText('common convention, not a verified contact');
   await expect(panel).toContainText('[YOUR FULL NAME]');
   await expect(panel.locator('input,textarea')).toHaveCount(0);
@@ -141,12 +139,12 @@ test('holding groups distinguish mixed evidence and keep graph geometry legible'
   await pick(
     page,
     Array.from({ length: 12 }, (_, i) =>
-      message(`company${i}.example`, i < 6 ? 'Your delivery' : 'Invoice'),
+      message(`company${i}.example`, i < 6 ? 'Your package is out for delivery' : 'Your invoice'),
     ).join(''),
   );
-  await button(page, 'Confirm all 12 strong matches').click();
-  await button(page, 'Confirm these 12 suggestions').click();
+  await button(page, 'Add these 12 companies to my map').click();
   await button(page, 'View my map').click();
+  await continueImportNavigation(page);
   await expect(page.getByText(/2 possible-holdings groups/)).toBeVisible();
   await expect(page.getByTestId('graph-node-holding-POSTAL_ADDRESS')).toContainText('6');
   await expect(page.getByTestId('graph-node-holding-BILLING')).toContainText('6');
@@ -165,9 +163,10 @@ test('generated request progress saves only under the right consent and can be r
   await page.goto('/settings');
   await button(page, 'Remember on this device').click();
   await button(page, 'Import mail export').click();
-  await pick(page, message('acme.example', 'Receipt'));
-  await button(page, 'Confirm acme.example').click();
+  await pick(page, message('acme.example', 'Your receipt'));
+  await button(page, 'Add acme.example').click();
   await button(page, 'View my map').click();
+  await continueImportNavigation(page);
   await button(page, 'Open acme.example').click();
   const taskId = `request-access-${discoveredId('acme.example')}`;
   await page
@@ -177,6 +176,7 @@ test('generated request progress saves only under the right consent and can be r
   let saved = await page.evaluate(() => localStorage.getItem('privacy-map:personal:v2'));
   expect(saved).not.toContain(taskId);
   await button(page, 'Settings').click();
+  await continueImportNavigation(page);
   await button(page, 'Save confirmed import details on this device').click();
   saved = await page.evaluate(() => localStorage.getItem('privacy-map:personal:v2'));
   expect(saved).toContain(taskId);

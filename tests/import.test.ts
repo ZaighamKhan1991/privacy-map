@@ -9,6 +9,7 @@ import {
   adoptSaved,
 } from '../lib/import/workspace';
 import { initialState, workspaceReducer, workspaceCounts } from '../lib/domain/workspace';
+import { savedRecord } from '../lib/storage/adapter';
 import { catalog } from '../lib/data/catalog';
 import { validateRelationship } from '../lib/domain/graph';
 import { EvidenceSchema, validateDataset } from '../lib/domain/models';
@@ -79,17 +80,17 @@ describe('bounded local MBOX parsing', () => {
     ['password reset', 'ACCOUNT_RECOVERY'],
     ['verify your email', 'ACCOUNT_RECOVERY'],
     ['confirm your email', 'ACCOUNT_RECOVERY'],
-    ['privacy policy', 'POLICY_NOTICE'],
-    ['terms of service', 'POLICY_NOTICE'],
-    ['terms of use', 'POLICY_NOTICE'],
+    ['privacy policy', 'BULK'],
+    ['terms of service', 'BULK'],
+    ['terms of use', 'BULK'],
     ['changes to our terms', 'POLICY_NOTICE'],
-    ['receipt', 'TRANSACTION'],
-    ['invoice', 'TRANSACTION'],
+    ['receipt', 'BULK'],
+    ['invoice', 'BULK'],
     ['order confirmation', 'TRANSACTION'],
-    ['your order', 'TRANSACTION'],
-    ['welcome to', 'SIGNUP'],
+    ['your order', 'BULK'],
+    ['welcome to', 'BULK'],
     ['thanks for signing up', 'SIGNUP'],
-    ['your new account', 'SIGNUP'],
+    ['your new account', 'BULK'],
     ['A special offer', 'BULK'],
   ])('classifies %s as %s', async (subject, signal) => {
     expect(
@@ -98,7 +99,7 @@ describe('bounded local MBOX parsing', () => {
   });
   it('handles encoded subjects, including adjacent encoded words and folding', () => {
     expect(classifySubject('=?UTF-8?B?UGFzc3dvcmQgcmVzZXQ=?=')).toBe('ACCOUNT_RECOVERY');
-    expect(classifySubject('=?UTF-8?Q?privacy_?=\r\n =?UTF-8?Q?policy?=')).toBe('POLICY_NOTICE');
+    expect(classifySubject('=?UTF-8?Q?privacy_?=\r\n =?UTF-8?Q?policy?=')).toBe('BULK');
     expect(classifySubject('=?bad-charset?B?broken?=')).toBe('BULK');
   });
   it('uses the requested multi-part suffixes and excludes bare suffixes', () => {
@@ -298,4 +299,111 @@ describe('import confirmation and provenance', () => {
     expect(adopted.imports?.confirmed).toEqual(state.imports!.confirmed);
     expect(PersonalWorkspaceSchema.safeParse(adopted).success).toBe(true);
   });
+});
+
+it('batch affirmation matches individual additions in either order and does not run another check', () => {
+  const candidates = ['one.test', 'two.test', 'spotify.com'].map(
+    (domain) => resultFor(domain).candidates[0]!,
+  );
+  const read = load({
+    candidates,
+    summary: { ...resultFor().summary, candidates: 3, messages: 3 },
+  });
+  const batch = workspaceReducer(read, {
+    type: 'IMPORT_CONFIRM_BATCH',
+    mode: 'personal',
+    candidates,
+  });
+  const normalize = (state: ReturnType<typeof initialState>) => ({
+    ...state.personal,
+    companyIds: [...state.personal.companyIds].sort(),
+    imports: {
+      ...state.personal.imports,
+      importedOnlyIds: [...state.personal.imports!.importedOnlyIds].sort(),
+      discovered: [...state.personal.imports!.discovered].sort((a, b) => a.id.localeCompare(b.id)),
+    },
+  });
+  for (const order of [candidates, [...candidates].reverse()]) {
+    const individual = order.reduce(
+      (state, candidate) =>
+        workspaceReducer(state, {
+          type: 'IMPORT_CONFIRM',
+          mode: 'personal',
+          domain: candidate.domain,
+        }),
+      read,
+    );
+    expect(normalize(batch)).toEqual(normalize(individual));
+  }
+  expect(batch.personal.checks).toEqual(read.personal.checks);
+});
+
+it.each(['mail', 'password'] as const)(
+  'removing an added %s domain records rejection and excludes it on the next read',
+  (source) => {
+    const result = resultFor(
+      'removed.test',
+      source === 'mail' ? 'ACCOUNT_RECOVERY' : 'CREDENTIAL_SAVED',
+    );
+    if (source === 'password') {
+      const origin = { kind: 'PASSWORD_MANAGER' as const, urlColumn: 'url' as const };
+      result.summary.origin = origin;
+      result.candidates[0]!.origin = origin;
+    }
+    const read = load(result);
+    const added = workspaceReducer(read, {
+      type: 'IMPORT_CONFIRM_BATCH',
+      mode: 'personal',
+      candidates: result.candidates,
+    });
+    const removed = workspaceReducer(added, {
+      type: 'REMOVE',
+      mode: 'personal',
+      companyId: candidateCompanyId(result.candidates[0]!),
+    });
+    expect(PersonalWorkspaceSchema.safeParse(removed.personal).success).toBe(true);
+    expect(removed.personal.companyIds).toEqual([]);
+    expect(removed.personal.imports!.rejectedDomains).toEqual(['removed.test']);
+    expect(removed.personal.imports!.newSourceRejectedDomains ?? []).toEqual(
+      source === 'password' ? ['removed.test'] : [],
+    );
+    expect(
+      workspaceReducer(removed, { type: 'IMPORT_RESULT', mode: 'personal', result }).personal
+        .imports!.pending,
+    ).toEqual([]);
+    expect(removed.personal.checks).toEqual(read.personal.checks);
+    expect(savedRecord(removed.personal, false).imports).toBeUndefined();
+    expect(savedRecord(removed.personal, true, false).imports!.rejectedDomains).toEqual(
+      source === 'password' ? [] : ['removed.test'],
+    );
+    expect(savedRecord(removed.personal, true, true).imports!.rejectedDomains).toEqual([
+      'removed.test',
+    ]);
+  },
+);
+
+it('keeps removal atomic at the rejection cap, and does not reject manually added companies', () => {
+  const state = confirmed();
+  state.personal.imports!.rejectedDomains = Array.from(
+    { length: 2000 },
+    (_, i) => `rejected${i}.test`,
+  );
+  expect(PersonalWorkspaceSchema.safeParse(state.personal).success).toBe(true);
+  expect(
+    workspaceReducer(state, {
+      type: 'REMOVE',
+      mode: 'personal',
+      companyId: state.personal.companyIds[0]!,
+    }),
+  ).toBe(state);
+  const manual = workspaceReducer(state, { type: 'ADD', mode: 'personal', companyId: 'gmail' });
+  const removed = workspaceReducer(manual, {
+    type: 'REMOVE',
+    mode: 'personal',
+    companyId: 'gmail',
+  });
+  expect(removed.personal.companyIds).not.toContain('gmail');
+  expect(removed.personal.imports!.rejectedDomains).toEqual(
+    state.personal.imports!.rejectedDomains,
+  );
 });

@@ -1,5 +1,5 @@
 import { expect, Locator, Page, test } from '@playwright/test';
-import { noOverflow } from './helpers';
+import { noOverflow, continueImportNavigation } from './helpers';
 import { INFERENCE_CAPTION } from '../lib/presentation/holdings';
 import { BREACH_DISCLAIMER } from '../lib/domain/breaches';
 
@@ -7,21 +7,21 @@ async function fourCompanies(page: Page) {
   const message = (domain: string, subject: string) =>
     `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@${domain}\nSubject: ${subject}\n\nSynthetic body\n`;
   await page.goto('/import');
-  await page.getByLabel('Choose your mail export (.mbox)').setInputFiles({
-    name: 'synthetic-four-companies.mbox',
-    mimeType: 'application/mbox',
-    buffer: Buffer.from(
-      message('shop.example', 'Your delivery') +
-        message('shop.example', 'Receipt') +
-        message('account.example', 'Password reset') +
-        message('policy.example', 'Privacy policy') +
-        message('newsletter.example', 'News'),
-    ),
-  });
-  await page.getByRole('button', { name: 'Confirm all 3 strong matches', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm these 3 suggestions', exact: true }).click();
-  await page.getByRole('button', { name: /Show weak matches/ }).click();
-  await page.getByRole('button', { name: 'Confirm newsletter.example', exact: true }).click();
+  await page
+    .getByLabel('Choose your mail file (MBOX, with or without an extension)')
+    .setInputFiles({
+      name: 'synthetic-four-companies.mbox',
+      mimeType: 'application/mbox',
+      buffer: Buffer.from(
+        message('shop.example', 'Your delivery') +
+          message('shop.example', 'Your receipt') +
+          message('account.example', 'Password reset') +
+          message('policy.example', 'Privacy policy update') +
+          message('newsletter.example', 'News'),
+      ),
+    });
+  await page.getByRole('button', { name: 'Add these 3 companies to my map', exact: true }).click();
+  await page.getByRole('button', { name: 'Add newsletter.example', exact: true }).click();
 }
 
 async function tableSemantics(page: Page, table: Locator) {
@@ -68,6 +68,7 @@ test('four-company readability measurements and accessible responsive tables', a
   });
   await fourCompanies(page);
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await continueImportNavigation(page);
   await expect(page.getByText('4 confirmed mail companies', { exact: true })).toBeVisible();
   const overview = await page.locator('body').innerText();
   const summary = await page.getByTestId('footprint-summary').innerText();
@@ -115,16 +116,18 @@ test('multiple breach reports share attribution and long domains wrap in two-col
 }, info) => {
   const longDomain = 'a-very-long-company-name-with-multiple-words.example';
   await page.goto('/import');
-  await page.getByLabel('Choose your mail export (.mbox)').setInputFiles({
-    name: 'synthetic-tables.mbox',
-    mimeType: 'application/mbox',
-    buffer: Buffer.from(
-      `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@linkedin.com\nSubject: Receipt\n\nBody\nFrom sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@${longDomain}\nSubject: Your delivery\n\nBody\n`,
-    ),
-  });
-  await page.getByRole('button', { name: 'Confirm all 2 strong matches', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm these 2 suggestions', exact: true }).click();
+  await page
+    .getByLabel('Choose your mail file (MBOX, with or without an extension)')
+    .setInputFiles({
+      name: 'synthetic-tables.mbox',
+      mimeType: 'application/mbox',
+      buffer: Buffer.from(
+        `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@linkedin.com\nSubject: Your receipt\n\nBody\nFrom sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@${longDomain}\nSubject: Your delivery\n\nBody\n`,
+      ),
+    });
+  await page.getByRole('button', { name: 'Add these 2 companies to my map', exact: true }).click();
   await page.getByRole('button', { name: 'View my map', exact: true }).click();
+  await continueImportNavigation(page);
   await page.getByRole('button', { name: `Open ${longDomain}`, exact: true }).click();
   await tableSemantics(page, page.getByTestId('holdings-table'));
   const breach = page.getByTestId('breach-table');

@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "react"]
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}

@@ -1,5 +1,167 @@
 # Verification history
 
+## Precision, mail-file access and recovery — 2026-09-20
+
+All five items in the precision brief are implemented together. The actual starting point was **200 unit tests / 20 files and 138 Chrome cases**, following the import-flow work, not the brief’s older 183/126 baseline. Existing REMOVE already recorded rejections and was not duplicated. Work remains uncommitted; the brief’s final no-commit condition and repository convention take precedence over its request for separate commits.
+
+### Reproduced classifier defect and the coverage gap
+
+Before changing the classifier, the seven reported marketing subjects were added as separate tests asserting both signal and inferred holdings. All seven failed; the complete first classifier run was **9 failed / 7 passed**. The baseline really inferred postal-address/billing/account holdings from promotional subjects. The brief reports four earlier review rounds missing this defect. The verified gap in the repository was that classification fixtures exercised transactional phrases, without a labelled marketing-negative set or mixed transaction/promotion cases. Passing those earlier suites was not evidence of precision.
+
+The new synthetic corpus has **73 subjects: 30 positives, 35 marketing negatives and 8 adversarial real-event/promotional-suffix cases**. Brand names are invented, and no mailbox or personal messages were used. Pure phrase-shaped positives plus a negative marketing gate now prefer BULK when uncertain. The promotional-suffix exception only accepts a concrete shipping/payment event before a delimiter; a marker in the event clause or an ambiguous policy/signup phrase still returns BULK. No signal enum, priority, strength or holdings mapping changed.
+
+| Corpus metric                                                 | Before            | After            |
+| ------------------------------------------------------------- | ----------------- | ---------------- |
+| Shipping/transaction false positives on 35 marketing subjects | 18                | **0**            |
+| Any non-BULK false positives on those 35                      | 30                | **0**            |
+| Correctly classified true positives                           | 29/30 (**96.7%**) | 30/30 (**100%**) |
+| Correct adversarial cases                                     | 7/8               | **8/8**          |
+| Reported seven marketing subjects yielding EMAIL/LIKELY only  | 0/7               | **7/7**          |
+
+These are measured corpus results, not general-population accuracy or authenticated mail. Existing confirmed records cannot be reclassified without the discarded subjects; the per-domain Suggest again path lets users deliberately remove, reconsider, re-read and confirm affected domains.
+
+### Tracker measurements and invariant checks
+
+The unchanged snapshot has **32,537 site/tracker entries; 15,377 (47.3%) have one leading www prefix**. Normalizing that prefix adds **5,500 distinct previously unreachable pairs** after deduplication. Other subdomains, uppercase, suffix lookalikes, and trailing-dot differences remain unmatched. A normalized bare TLD cannot become a valid edge. Untrusted edge validation still checks every binding. The index is built from a validated private copy and exposes fresh edge objects; caller mutation cannot inject sites or owners.
+
+The same warmed 20-call measurement used for both implementations: unmatched `unlisted.example` **10.062 ms median / 10.394 ms max** before; five-match `ballotpedia.org` **59.881 ms median / 70.438 ms max** before. Both are **under 0.01 ms median** after. The brief’s historical 7-match/82.9 ms figure differs from this measured baseline. Timings exclude the one-time build and are not a performance guarantee; the regression spy verifies zero snapshot revalidations across 100 repeated matched/unmatched lookup pairs. No dataset refresh was run.
+
+### Failure and consent verification
+
+Bounded file sniff tests cover four-byte ZIP rejection, first-8,192-byte envelope detection, Thunderbird/Apple-shaped extensionless files, invalid text and single EML rejection, `.mbox` fallback followed by parser rejection, and abort during sniff. Chrome imports both extensionless fixtures into review and keeps the previous queue after invalid files. Real desktop exports have not been inspected. Official export docs were checked; Apple’s menu is **Mailbox → Export Mailbox**, not the brief’s File menu. The IMAP guidance notes full offline synchronization, subfolders and MBOX versus Maildir, and does not add app connections to providers.
+
+Provider tests mount WorkspaceProvider **above** PageErrorBoundary, then fail a save-effect snapshot through both a throwing serializer and a real Zod rejection from SavedSchema. The tree remains mounted, current selections/import metadata survive, saving pauses, the visible notice explains the failure, and disk stays unchanged. Additional tests cover initial restore, explicit save/reload and cross-tab snapshot failure. A DOMException exposed why checking only `instanceof Error` missed quota failures; quota is now recognized by its error name across realms. Full-storage copy names concrete ways to reduce saved data. Explicit consent revocation still removes a wider old copy if its narrower rewrite fails.
+
+Reducer tests validate ADD/REMOVE/ACTION/AUDIT_REPORT/BREACH_CHECK_RUN/ADOPT results, reject malformed adoption/restoration/events, and retain the last valid session on rejection. Mail and password-origin rejection round trips remove only one domain from both ledgers, preserve the other decisions and checks, do not auto-add, and re-enable only the next read. Existing import scope still determines what reaches disk; provider tests verify saved reversals and session preservation. The UI labels the current saving scope and paginates the ledger.
+
+No dependency, package-lock, persisted schema field, check id, consent tier, dataset, graph relationship validator/builder, holdings mapping, score or network capability changed in this task. Existing app tests retain personal score null and fictional sample-1.0 scores/coverage. Local browser cases reject third-party or body-bearing requests. File import never loads Google.
+
+### Executed checks
+
+| Check                                 | Result                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `npm run typecheck`                   | Pass, all three configurations                                                |
+| `npm run lint`                        | Pass                                                                          |
+| `npm test`                            | **237 passed / 24 files**                                                     |
+| `npm run test:e2e`                    | **150 passed**: 50 cases at each required Chrome width, final run 2.1 minutes |
+| `npm run build:web`                   | Pass, run by the browser suite                                                |
+| `npx expo install --check`            | Dependencies up to date                                                       |
+| `npx expo-doctor`                     | **21/21 passed**                                                              |
+| `npm audit --omit=dev`                | **13 moderate, 0 high/critical**; exits 1, unchanged baseline advisories      |
+| `npm run format` / `git diff --check` | Pass                                                                          |
+
+The first full browser run passed **147/150**. Its three failures were the same older graph-grouping fixture at each width: `Your delivery PRIVATE_SUBJECT` no longer met the shaped shipping rule. The fixture now states `Your package is out for delivery`; graph expectations and classifier precision gates were retained. Bare receipt/invoice/policy/welcome fixtures used to represent genuine events were likewise changed to full phrases; separate tests now explicitly require bare ambiguous words to remain BULK.
+
+Import picker/error, per-domain recovery and tracker disclosure/rows were captured and visually inspected at **1440×1000, 390×844 and 320×780**. Text and controls fit, with no overlap or horizontal overflow. The singular rejection count was corrected during visual review. Screenshot paths are `test-results/precision-extensionless-Th-b344f-lain-text-do-not-replace-it-{desktop,mobile,narrow}/precision-import.png`, `test-results/precision-one-removed-doma-773ce--and-other-decisions-remain-{desktop,mobile,narrow}/precision-reconsider.png`, and `test-results/precision-www-public-sampl-08aff-n-with-exactness-disclosure-{desktop,mobile,narrow}/precision-{trackers,tracker-rows}.png`. Generated artifacts remain ignored.
+
+Native, real-device touch, VoiceOver/TalkBack, Safari, Firefox, live Google OAuth, actual mailbox files and signed-in provider synchronization remain unverified. Nothing committed, pushed or deployed.
+
+## Import review and map actions — 2026-09-20
+
+See [IMPORT_FLOW](IMPORT_FLOW.md) for the original reproduction, selection rules, interaction counts and scope comparison. The user-reported empty review queue was reproduced before the fix with a synthetic all-BULK candidate; the rendered regression failed against the starting screen and passes now. The old mocked fixtures mixed in strong matches, so they did not detect this dead end. New browser fixtures cover all-Strong, mixed and entirely non-English/all-BULK subjects.
+
+The brief's unticked weak default is preserved: all-Strong needs one Add tap, mixed/all-BULK needs Select other-email then Add (two taps). The old all-BULK screen had no default actionable add path, although showing weak matches and entering a matching filter exposed a four-action bulk workaround. There is no claim that every weak domain can start unticked and simultaneously be added by a single default Add tap.
+
+| Check                                 | Result                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `npm run typecheck`                   | Pass, all three source/test configurations                                       |
+| `npm run lint`                        | Pass                                                                             |
+| `npm test`                            | **200 passed / 20 files**                                                        |
+| `npm run test:e2e`                    | **138 passed**: 46 cases at each of 1440×1000, 390×844 and 320×780 in Chrome     |
+| `npm run build:web`                   | Pass, also run by the browser suite                                              |
+| `npx expo install --check`            | Dependencies up to date after required SDK patch updates                         |
+| `npx expo-doctor`                     | **21/21 passed**                                                                 |
+| `npm audit --omit=dev`                | **13 moderate, no high/critical**; exits nonzero, unresolved baseline advisories |
+| `npm run format` / `git diff --check` | Pass                                                                             |
+
+The live Expo compatibility service required three newer patches than the starting workspace: expo 57.0.22 → 57.0.24, expo-constants 57.0.18 → 57.0.19, and expo-router 57.0.21 → 57.0.22. They were installed with `npx expo install`; package-lock was updated and no runtime dependency was added. The first install hit an existing npm-cache permission problem; a temporary writable cache completed it. The npm audit was initially rejected by automatic approval review; after the user explicitly approved disclosing dependency metadata to npm, it completed and was repeated after the patches with unchanged findings. No forced major-version audit fix was applied.
+
+Unit tests cover rendered selection defaults/reset, all-weak selection, filtered pagination, deselected domains staying pending, cap blocking with no dispatch, equivalent batch/individual additions, removal/re-import suppression and consent-dependent persistence (including password provenance). Evidence invariant coverage includes both the graph relationship builder and rendered company details. Summary tests cover zero/one/many for all four holding classes and a saved login without an invented email holding. Native conditional branches are exercised in component tests only; this does not verify native devices.
+
+The first browser run exposed a new-test color expectation error (ink versus the actual teal primary button) and a real 320px welcome-card overlap that blocked the secondary picker. The test now asserts the actual design color; the personal welcome card no longer uses flex sizing in the vertical layout. All four targeted 320px import/journey tests passed after those fixes. The browser suite retains the existing demo scores/coverage and source, storage, navigation, cancellation, inference-caption, table semantics and network protections.
+
+Screenshots of the import screen, map and Overview were captured and visually inspected at all three widths. The mixed-fixture images are in `test-results/import-mixed-mail-has-an-e-0b1d6-d-adds-the-whole-chosen-set-{desktop,mobile,narrow}/mixed-{import,map,overview}.png`; the Strong and other-email fixtures have parallel screenshot sets. The 50-domain review is also captured. Controls and text fit at 320px; the 50-row test measures every rendered control at least 44×44 and reuses `noOverflow`. Semantic table, visible caption and compact confidence checks still pass. Screenshot/report artifacts remain ignored. The final browser run completed with **138/138 passed** in 2.0 minutes. Synthetic data only. Native, real-device touch, VoiceOver/TalkBack, Safari, Firefox, signed-in providers, and live Google OAuth remain unverified. Nothing committed, pushed or deployed.
+
+## Sprints 3–5 partial delivery — 2026-09-13
+
+Sprint 3 and the public tracker snapshot are implemented. The personal score is **not implemented** because the referenced v0.2 §§5–6 are unavailable. The real Gmail 403 reason and real Takeout layout remain outstanding; Sprint 5 was not started because Takeout is a prerequisite. See [SPRINT_3_5](SPRINT_3_5.md). Previous uncommitted Sprint 1/2 work was preserved; its actual baseline was 173 unit tests and 114 browser tests, not the 66-browser count in the supplied brief.
+
+| Check                      | Actual result                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`        | Pass for browser source, separate e2e config, and separate unit-test config                       |
+| `npm run lint`             | Pass                                                                                              |
+| `npm test`                 | **183 passed / 17 files**                                                                         |
+| `npm run test:e2e`         | **126 passed**: 42 cases at each of 1440×1000, 390×844 and 320×780; Chrome, isolated local origin |
+| `npm run build:web`        | Pass, run by the e2e command; two web bundles, JS approximately 2.7 MB                            |
+| `npx expo install --check` | Dependencies up to date                                                                           |
+| `npx expo-doctor`          | **21/21 passed**                                                                                  |
+| `npm audit --omit=dev`     | Exit 1: unchanged **13 moderate / 0 high / 0 critical** entries; no forced downgrade applied      |
+| `npm run format`           | Run                                                                                               |
+| `git diff --check`         | Pass                                                                                              |
+
+The first targeted browser run failed on a test locator that used “Close details” instead of the existing “Close panel” label. After correcting the test, all 12 new browser cases passed, then the full 126-case suite passed. Snapshot acquisition initially rejected overly small response/resource-array limits; the bounded parser was adjusted for the inspected upstream data, and the validated eight-record refresh completed before bundling. These were development failures, not claimed passing runs.
+
+New unit/provider checks reject arbitrary answers and identity fields, answer/question mismatches, duplicate reports, old-consent report injection, incorrect ownership bindings and forged site/tracker/owner/revision edges. They verify report replacement/removal, private reports surviving ordinary remote updates, no implicit cross-tab consent widening, explicit renewal/reload, deduplicated holding weights and fixed demo results. Existing geometry, strict dataset, secret-retention, cancellation, failure and storage tests remain passing. Personal scores stay null; sample-1.0 stays 48 (6/8) and 78 (4/5).
+
+New browser cases cover structured self-audit questions, skip and Couldn’t find it, USER_REPORTED / USER_SPECIFIC evidence, app-check/report count separation, session-only reload loss, updated saving consent, saved-answer reload/removal, separate ownership grouping, unchanged provenance with weighted lines, and the public request graph. They reject every third-party, non-GET/HEAD, or body-bearing request on the new local paths. External settings opening is intercepted while checking the exact reviewed URL and noopener/noreferrer/no-referrer properties. No account is inspected or provider setting changed.
+
+Gmail keyboard tests use synthetic Google callbacks and intercepted Gmail responses. Focus follows Connect → Choose account → Cancel sign-in → Read → Cancel read → Read, and successful completion does not steal focus when the user has moved to Overview. The Gmail live region exists before its first message. Import progress/error, request-status and storage-notice live containers now mount empty before later content. `Filters` renders named option groups. The plural summary is corrected where the old defect survived the table redesign. Browser source no longer explicitly opts into Node types; separate tooling configs retain their needed types, and lint guards accidental Node globals in app code. None of this verifies actual screen-reader announcements.
+
+Screenshots were captured by the full suite and visually inspected at all three widths for the changed Overview/checks, self-audit, ownership map/company line, weighted graph, public website requests, Settings saving disclosures and Gmail focus. The isolated screenshots and report live in ignored `test-results/` and `playwright-report/`; none contain real mail or credentials. Long domains wrap within the existing stable graph; controls remain inside the viewport. The four-company readability test still passes its unchanged limits: Overview 191 desktop / 192 narrow words; company 527 desktop / 529 narrow words, including the collapsed public-context section.
+
+The public source review used real, signed-out official pages and the official LinkedIn PDF, plus the public Tracker Radar source/licence/data model. Ownership support covers only three catalog parents. The bundled public snapshot is real data (eight US trackers, 32,537 example-site pairs, retrieved 2026-09-13 at upstream revision dated 2026-08-28); personal selections and self-audit answers used in tests are synthetic. Browser tests against it do not verify a current live website, actual account holding, or personal transfer. Its CC BY-NC-SA 4.0 terms are documented separately from the app licence.
+
+Still unverified: native, real-device touch, VoiceOver/TalkBack, Safari, Firefox, live Google OAuth/403/1,000-message reading, signed-in Google/Meta settings, and real provider-export layouts. No runtime dependency, package-lock change, commit, push, merge or deployment was added.
+
+## Sprint 1/2 · implemented subset · 2026-09-13
+
+Navigation disclosure, the workspace check registry, and explicit saved-login CSV import are implemented in the existing repository root. The package remains 0.4.1; no dependency, commit, push, or deployment was added. The table redesign was already present at baseline `487f5ba` (146 unit tests / 66 browser tests). The brief's older baseline counts were not used to discard existing checks.
+
+### Diagnosis and scope
+
+Before editing navigation behavior, all 12 desktop cases in the mocked Gmail matrix were recorded in [SPRINT_1_2](SPRINT_1_2.md). Ordinary navigation preserved confirmed companies and pending suggestions. Full reload deliberately lost import-only selections without the second saving choice. Leaving Gmail disposed the temporary token. H1/H3 were reproduced; H2's suggested in-app queue loss was not reproduced. H4/H5/H6 were not reproduced. The change therefore explains the existing lifetime and offers saving options without enabling them automatically.
+
+App navigation/source buttons show a pre-exit panel. Browser Back uses the inline pre-navigation disclosure and preserves the queue; it is not trapped by that custom panel. Reload/close requests a browser-native warning where supported. Browser policies can suppress beforeunload dialogs, so no universal interception claim is made.
+
+The registry has 13 navigable kinds and records only operations actually completed. CSV import selects URLs only, uses strict source/signal binding, and gives ACCOUNT/LIKELY with the required saved-login basis. All source-specific observations remain separate from policy. Plain Remember and older mail-only v2 consent do not save the new source or check history. Renewing the second choice is explicit. Cross-tab adoption preserves private credential-derived selections, action progress, and pending suggestions; old-scope snapshots exclude those details.
+
+**Incomplete requirements:** no failed real Gmail response reason was available, so the rate-limit brief's pre-code stop condition remains unsatisfied and API/retry code is unchanged. No live 1,000-message Gmail read was run. No real Takeout export path was supplied for the required layout inspection, so the Takeout reader and its holdings are not implemented. The registry leaves it Not run. See [CHECKS](CHECKS.md) for planned scope and exclusions. This is not a completed two-sprint delivery.
+
+### Executed verification
+
+| Check                                  | Result                                                      |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `npm run typecheck`                    | Passed                                                      |
+| `npm run lint`                         | Passed                                                      |
+| `npm test`                             | 173 passed across 15 files                                  |
+| `npm run test:e2e -- --max-failures=3` | 114 passed across 1440×1000, 390×844, 320×780               |
+| `npm run build:web`                    | Passed as part of the browser-test command                  |
+| `npx expo install --check`             | Dependencies up to date                                     |
+| `npx expo-doctor`                      | 21/21 passed                                                |
+| `npm audit --omit=dev`                 | 13 moderate; no high or critical; unresolved, exits nonzero |
+| `npm run format` / `git diff --check`  | Passed                                                      |
+
+The audit and compatibility commands used the workspace npm cache. No forced package downgrade or new runtime dependency was introduced. Tests use synthetic fixtures and intercepted Google responses on the isolated `127.0.0.1:4173` Chrome preview. They do not access the user's active localhost tab, real password files, real mailbox, or export contents.
+
+New coverage includes the navigation matrix at all three widths, pending-queue warning/recovery, browser Back, CSV header variants and chunk boundaries, skipped credential values, URL exclusion and deduplication, malformed/capped/cancelled reads, exact source provenance, zero import requests, actual check transitions, unrun-check navigation, and explicit renewal/revocation of legacy saving consent. The previous tests remain, with shared mocked Gmail helpers and explicit acknowledgement of the new navigation panel. Personal null scores, fictional 48/78 scores, and bundled NOT_RUN validation remain covered.
+
+### Readability and visual review
+
+The same four-company synthetic mail fixture and whole rendered-body text measurement are retained. The new registry adds 18 words to Overview compared with the table-only version; company terminology now covers non-mail imports.
+
+| Screen / width           | Before table redesign | Table-only baseline | Current sprint |
+| ------------------------ | --------------------: | ------------------: | -------------: |
+| Overview · 1440px        |                   435 |                 173 |            191 |
+| Overview · 390px / 320px |                   435 |                 174 |            192 |
+| Company · 1440px         |                   561 |                 512 |            510 |
+| Company · 390px / 320px  |                   561 |                 514 |            512 |
+
+The overview summary remains 136/137 words. The whole page remains above the brief's approximate 150-word goal, with the new check controls included; this deviation is recorded rather than changing the measurement boundary. One visible inference caption per table, qualified confidence/basis rows, and per-incident breach inclusion disclaimers remain intact.
+
+Screenshots of import, exit warning, review queue, company source/holdings, map, overview/check summary, checks route, and Settings saving consent were captured at all three widths in the ignored `test-results/` folder. The changed screens were visually inspected, including scrolled holdings and check-summary sections. No horizontal overflow was found. Existing semantic-table, 44px-control, and responsive checks still pass. New controls reuse the existing colors; the preceding contrast measurements still apply.
+
+Native, real-device touch, VoiceOver/TalkBack, Safari, Firefox, live OAuth, Gmail throughput, and real Takeout/CSV exporter files remain unverified.
+
 ## v0.4.1 · readable tables · 2026-09-11
 
 Implemented the table brief in the existing repository root. Web holdings and breach history now use semantic tables with a visible caption, column headers, and first-cell row headers. Each inferred holding retains qualified wording, a confidence word, and its mail basis. Overview counts combine Likely and Possible companies in one row per holding. Company tables retain the full basis and observation provenance. Each breach report still carries its own personal-inclusion disclaimer; attribution and retrieval date appear once per company table. The caption is above the rows, following the brief's governing visibility rule rather than its conflicting below-table company example.

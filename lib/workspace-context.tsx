@@ -22,9 +22,10 @@ import {
 import { Workspace } from './domain/models';
 import { catalog } from './data/catalog';
 import { demo } from './data/demo';
-import { adoptSaved, allCompanies } from './import/workspace';
+import { adoptSaved, allCompanies, PersonalWorkspaceSchema } from './import/workspace';
 import { workspaceActions } from './domain/requests';
 import { checkCompanyBreaches } from './domain/breaches';
+import { retrievedAt } from './data/breaches';
 
 const removedNotice =
   'Saved data was removed in another tab. This tab now uses session memory; Remember is off.';
@@ -35,6 +36,10 @@ function useWorkspaceState() {
   const [ready, setReady] = useState(false);
   const [remember, setRemember] = useState(false);
   const [rememberImports, setRememberImports] = useState(false);
+  const [rememberNewSources, setRememberNewSources] = useState(false);
+  const canSaveNewSources = useRef(false);
+  const [rememberAudits, setRememberAudits] = useState(false);
+  const canSaveAudits = useRef(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const storage = useRef(browserStorage());
   const current = useRef(state.personal);
@@ -53,13 +58,31 @@ function useWorkspaceState() {
   const canSave = useRef(false);
   const canSaveImports = useRef(false);
   const synced = useRef<string | null>(null);
-  const snapshot = (workspace: Workspace, imports: boolean) =>
-    JSON.stringify(savedRecord(workspace, imports));
-  function setSaving(enabled: boolean, imports = false) {
+  const snapshot = (
+    workspace: Workspace,
+    imports: boolean,
+    newSources = canSaveNewSources.current,
+    audits = canSaveAudits.current,
+  ): string | null => {
+    try {
+      return JSON.stringify(savedRecord(workspace, imports, newSources, audits));
+    } catch {
+      saveFailureMarker('set');
+      pause(
+        'Could not save: the workspace could not be validated for storage. Your current session is intact and saving is paused. Nothing was cleared. Any older saved copy remains; reloading may restore that older copy.',
+      );
+      return null;
+    }
+  };
+  function setSaving(enabled: boolean, imports = false, newSources = false, audits = false) {
     canSave.current = enabled;
     canSaveImports.current = enabled && imports;
     setRemember(enabled);
     setRememberImports(enabled && imports);
+    canSaveNewSources.current = enabled && imports && newSources;
+    setRememberNewSources(enabled && imports && newSources);
+    canSaveAudits.current = enabled && imports && newSources && audits;
+    setRememberAudits(canSaveAudits.current);
   }
   function pause(message: string) {
     setSaving(false);
@@ -71,39 +94,76 @@ function useWorkspaceState() {
       pause(restored.error ?? removedNotice);
       return;
     }
-    if (restored.rememberImports !== canSaveImports.current) {
+    if (
+      restored.rememberImports !== canSaveImports.current ||
+      Boolean(restored.newSources) !== canSaveNewSources.current ||
+      Boolean(restored.audits) !== canSaveAudits.current
+    ) {
       pause(
         'Import-saving consent changed in another tab. Your current workspace remains in this session; saving is paused. Review the saved workspace and storage choices in Settings.',
       );
       return;
     }
-    if (snapshot(current.current, canSaveImports.current) !== synced.current) {
+    const localSnapshot = snapshot(current.current, canSaveImports.current);
+    if (localSnapshot === null) return;
+    if (localSnapshot !== synced.current) {
       pause(conflictNotice);
       return;
     }
-    synced.current = snapshot(restored.workspace, restored.rememberImports);
-    const workspace = adoptSaved(current.current, restored.workspace, canSaveImports.current);
-    current.current = workspace;
+    const restoredSnapshot = snapshot(
+      restored.workspace,
+      restored.rememberImports,
+      restored.newSources ?? false,
+      restored.audits ?? false,
+    );
+    if (restoredSnapshot === null) return;
+    const workspace = adoptSaved(
+      current.current,
+      restored.workspace,
+      canSaveImports.current,
+      canSaveNewSources.current,
+      canSaveAudits.current,
+    );
+    if (!PersonalWorkspaceSchema.safeParse(workspace).success) {
+      pause(
+        'The saved workspace could not be combined with this session. Both copies were kept; saving is paused.',
+      );
+      return;
+    }
+    synced.current = restoredSnapshot;
     dispatch({ type: 'ADOPT', workspace });
     setStorageError('Personal workspace updated from another tab.');
   }
   useEffect(() => {
     const restored = restore(storage.current);
     const failedEarlier = saveFailureMarker('read');
+    const restoredSnapshot = restored.workspace
+      ? snapshot(
+          restored.workspace,
+          restored.rememberImports,
+          restored.newSources ?? false,
+          restored.audits ?? false,
+        )
+      : null;
     if (restored.workspace) {
-      synced.current = snapshot(restored.workspace, restored.rememberImports);
-      current.current = restored.workspace;
+      synced.current = restoredSnapshot;
       dispatch({ type: 'RESTORE', workspace: restored.workspace });
-      setSaving(!failedEarlier, restored.rememberImports);
+      setSaving(
+        restoredSnapshot !== null && !failedEarlier,
+        restored.rememberImports,
+        restored.newSources,
+        restored.audits,
+      );
     }
-    setStorageError(
-      restored.error ??
-        (failedEarlier
-          ? restored.workspace
-            ? 'An earlier saved copy was restored. Your last changes were not saved. Remember stays off until you enable it again in Settings.'
-            : 'Your last changes were not saved. No saved workspace is available; Remember is off.'
-          : null),
-    );
+    if (!restored.workspace || restoredSnapshot !== null)
+      setStorageError(
+        restored.error ??
+          (failedEarlier
+            ? restored.workspace
+              ? 'An earlier saved copy was restored. Your last changes were not saved. Remember stays off until you enable it again in Settings.'
+              : 'Your last changes were not saved. No saved workspace is available; Remember is off.'
+            : null),
+      );
     setReady(true);
     if (Platform.OS !== 'web') return;
     function onStorage(event: StorageEvent) {
@@ -127,21 +187,40 @@ function useWorkspaceState() {
     if (
       !latest.workspace ||
       latest.rememberImports !== canSaveImports.current ||
-      snapshot(latest.workspace, latest.rememberImports) !== synced.current
+      Boolean(latest.newSources) !== canSaveNewSources.current ||
+      Boolean(latest.audits) !== canSaveAudits.current
     ) {
       receive(latest);
       return;
     }
+    const latestSnapshot = snapshot(
+      latest.workspace,
+      latest.rememberImports,
+      latest.newSources ?? false,
+      latest.audits ?? false,
+    );
+    if (latestSnapshot === null) return;
+    if (latestSnapshot !== synced.current) {
+      receive(latest);
+      return;
+    }
     const next = snapshot(state.personal, canSaveImports.current);
-    if (next === synced.current) return;
-    const error = persist(storage.current, state.personal, true, canSaveImports.current);
+    if (next === null || next === synced.current) return;
+    const error = persist(
+      storage.current,
+      state.personal,
+      true,
+      canSaveImports.current,
+      canSaveNewSources.current,
+      canSaveAudits.current,
+    );
     if (error) {
       saveFailureMarker('set');
       pause(error);
     } else synced.current = next;
     // Functions consult refs; dependencies are the values that can initiate a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, remember, rememberImports, state.personal]);
+  }, [ready, remember, rememberImports, rememberNewSources, rememberAudits, state.personal]);
   function removeSavedCopy() {
     setSaving(false);
     const error = clearStored(storage.current);
@@ -151,22 +230,24 @@ function useWorkspaceState() {
       saveFailureMarker('clear');
     }
   }
-  function saveCurrent(imports: boolean) {
+  function saveCurrent(imports: boolean, newSources = false, audits = false) {
     if (Platform.OS !== 'web') {
       setStorageError(
         'Remember on this device is available in the web app. Native currently uses session memory.',
       );
       return;
     }
-    const error = persist(storage.current, current.current, true, imports);
+    const next = snapshot(current.current, imports, newSources, audits);
+    if (next === null) return;
+    const error = persist(storage.current, current.current, true, imports, newSources, audits);
     setStorageError(error);
     if (error) {
       saveFailureMarker('set');
       setSaving(false);
     } else {
-      synced.current = snapshot(current.current, imports);
+      synced.current = next;
       saveFailureMarker('clear');
-      setSaving(true, imports);
+      setSaving(true, imports, newSources, audits);
     }
   }
   function toggleRemember() {
@@ -176,7 +257,7 @@ function useWorkspaceState() {
   function toggleRememberImports() {
     if (!remember) return;
     const removing = rememberImports;
-    saveCurrent(!rememberImports);
+    saveCurrent(!rememberImports, !rememberImports, !rememberImports);
     if (removing && !canSave.current) {
       // Revoking consent must not leave the wider saved copy behind on a failed rewrite.
       const removalError = clearStored(storage.current);
@@ -196,11 +277,17 @@ function useWorkspaceState() {
       pause(restored.error ?? 'No saved workspace is available. Your session has been kept.');
       return;
     }
-    current.current = restored.workspace;
+    const next = snapshot(
+      restored.workspace,
+      restored.rememberImports,
+      restored.newSources ?? false,
+      restored.audits ?? false,
+    );
+    if (next === null) return;
     dispatch({ type: 'ADOPT', workspace: restored.workspace });
-    synced.current = snapshot(restored.workspace, restored.rememberImports);
+    synced.current = next;
     saveFailureMarker('clear');
-    setSaving(true, restored.rememberImports);
+    setSaving(true, restored.rememberImports, restored.newSources, restored.audits);
     setStorageError(null);
   }
   function clearAll() {
@@ -226,12 +313,24 @@ function useWorkspaceState() {
       ),
     [selectedCompanies, mode],
   );
+  useEffect(() => {
+    if (Object.keys(breachChecks).length) dispatch({ type: 'BREACH_CHECK_RUN', date: retrievedAt });
+    // The event is idempotent and records only a comparison actually performed above.
+  }, [breachChecks]);
   return {
     state,
     dispatch,
     ready,
     remember,
     rememberImports,
+    rememberNewSources,
+    rememberAudits,
+    renewAuditConsent: () => {
+      if (remember && rememberImports && rememberNewSources) saveCurrent(true, true, true);
+    },
+    renewImportConsent: () => {
+      if (remember && rememberImports) saveCurrent(true, true);
+    },
     storageError,
     toggleRemember,
     toggleRememberImports,

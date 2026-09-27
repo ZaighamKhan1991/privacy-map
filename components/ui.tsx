@@ -291,7 +291,7 @@ export function Filters({
   return (
     <View style={{ gap: 8 }}>
       <Small>{label}</Small>
-      <View style={[styles.row, { gap: 6 }]}>
+      <View role="group" aria-label={label} style={[styles.row, { gap: 6 }]}>
         {options.map((option) => (
           <Button
             key={option}

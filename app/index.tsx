@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { useWorkspace } from '../lib/workspace-context';
 import {
   Badge,
@@ -45,17 +45,19 @@ export default function Welcome() {
             }}
           />
         </Card>
-        <Card style={{ flex: 1, justifyContent: 'space-between' }}>
+        <Card style={{ flex: wide ? 1 : undefined, justifyContent: 'space-between' }}>
           <View style={{ gap: 20 }}>
             <Icon name="leaf" size={32} />
-            <Heading>Start with the companies you use</Heading>
+            <Heading>Start with your own records</Heading>
             <Body muted>
-              Make a personal list. Read the available policy summaries and keep track of small
-              privacy steps.
+              Import a mail export to find traces of companies, review the suggestions, and add your
+              selection to your map. You can also add companies from our reviewed catalog.
             </Body>
             <View style={{ gap: 16, paddingVertical: 16 }}>
               {[
-                'Choose from a small company catalog',
+                Platform.OS === 'web'
+                  ? 'Import mail and review the domains found'
+                  : 'Choose from a small company catalog',
                 'See the source behind each statement',
                 'Keep your progress on your terms',
               ].map((text, i) => (
@@ -68,13 +70,27 @@ export default function Welcome() {
               ))}
             </View>
           </View>
-          <Button
-            label="Add my companies"
-            onPress={() => {
-              dispatch({ type: 'MODE', mode: 'personal' });
-              router.push('/setup');
-            }}
-          />
+          <View style={styles.stack}>
+            {Platform.OS === 'web' && (
+              <Button
+                label="Import mail export"
+                variant="primary"
+                onPress={() => {
+                  dispatch({ type: 'MODE', mode: 'personal' });
+                  router.push('/import');
+                }}
+              />
+            )}
+            <Button
+              label="Add a reviewed company"
+              variant={Platform.OS === 'web' ? 'secondary' : 'primary'}
+              onPress={() => {
+                dispatch({ type: 'MODE', mode: 'personal' });
+                router.push('/setup');
+              }}
+            />
+            {Platform.OS !== 'web' && <Small>Mail import is available in the web app.</Small>}
+          </View>
         </Card>
       </View>
       {remember && state.personal.companyIds.length > 0 && (

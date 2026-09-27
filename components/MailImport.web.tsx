@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Small, styles } from './ui';
+import { checkMailFile } from '../lib/import/file';
 import { parseMbox } from '../lib/import/mbox';
 import type { MailImportProps } from './MailImport';
 
@@ -13,12 +14,6 @@ export default function MailImport({ onResult, onForget, onBusy }: MailImportPro
   useEffect(() => () => controller.current?.abort(), []);
   async function read(file: File) {
     setError('');
-    if (!file.name.toLowerCase().endsWith('.mbox')) {
-      setError(
-        'Choose an extracted .mbox file. ZIP archives and other file types are not supported.',
-      );
-      return;
-    }
     if (!file.size) {
       setError('This file is empty. Choose a mail export containing messages.');
       return;
@@ -35,6 +30,7 @@ export default function MailImport({ onResult, onForget, onBusy }: MailImportPro
     onBusy(true);
     setProgress(0);
     try {
+      await checkMailFile(file, abort.signal);
       const result = await parseMbox(file.stream(), {
         importedAt: new Date().toISOString().slice(0, 10),
         signal: abort.signal,
@@ -59,12 +55,12 @@ export default function MailImport({ onResult, onForget, onBusy }: MailImportPro
   return (
     <View style={{ gap: 12 }}>
       <label htmlFor={id} style={{ color: '#233C36', fontSize: 16, fontWeight: 600 }}>
-        Choose your mail export (.mbox)
+        Choose your mail file (MBOX, with or without an extension)
       </label>
+      <Small>Select one mail file, not a folder, .msf index or ZIP archive.</Small>
       <input
         id={id}
         type="file"
-        accept=".mbox,application/mbox"
         disabled={busy}
         style={{
           maxWidth: '100%',
@@ -80,23 +76,23 @@ export default function MailImport({ onResult, onForget, onBusy }: MailImportPro
           if (file) void read(file);
         }}
       />
-      {busy && (
-        <View aria-live="polite" role="status" style={{ gap: 8 }}>
-          <Body>Reading on this device… {progress}%</Body>
-          <progress
-            aria-label="Mail import progress"
-            max={100}
-            value={progress}
-            style={{ width: '100%' }}
-          />
-          <Small>You can cancel. Nothing joins your map until you confirm it.</Small>
-        </View>
-      )}
-      {Boolean(error) && (
-        <View role="alert">
-          <Body>{error}</Body>
-        </View>
-      )}
+      <View aria-live="polite" aria-atomic role={busy ? 'status' : undefined} style={{ gap: 8 }}>
+        {busy && (
+          <>
+            <Body>Reading on this device… {progress}%</Body>
+            <progress
+              aria-label="Mail import progress"
+              max={100}
+              value={progress}
+              style={{ width: '100%' }}
+            />
+            <Small>You can cancel. Nothing joins your map until you confirm it.</Small>
+          </>
+        )}
+      </View>
+      <View aria-live="assertive" aria-atomic role={error ? 'alert' : undefined}>
+        {error ? <Body>{error}</Body> : null}
+      </View>
       <View style={styles.row}>
         {busy && (
           <Button
@@ -119,8 +115,8 @@ export default function MailImport({ onResult, onForget, onBusy }: MailImportPro
       </View>
       <Small>
         Forgetting clears the current suggestions and reading summary. Confirmed companies and your
-        rejection decisions remain. Clear all app data in Settings removes those too; your original
-        file is not changed.
+        rejection decisions remain. Use Suggest again below to revisit one removed domain on your
+        next import. Your original file is not changed.
       </Small>
     </View>
   );

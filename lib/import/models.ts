@@ -12,6 +12,7 @@ export const DomainSchema = z
     'Unsupported sender domain.',
   );
 export const SignalSchema = z.enum([
+  'CREDENTIAL_SAVED',
   'ACCOUNT_RECOVERY',
   'POLICY_NOTICE',
   'SHIPPING',
@@ -21,6 +22,7 @@ export const SignalSchema = z.enum([
 ]);
 export type Signal = z.infer<typeof SignalSchema>;
 export const signalLabels: Record<Signal, string> = {
+  CREDENTIAL_SAVED: 'Saved login in your file',
   ACCOUNT_RECOVERY: 'Password reset or email verification',
   POLICY_NOTICE: 'Privacy policy or terms notice',
   SHIPPING: 'Shipping or delivery',
@@ -29,6 +31,7 @@ export const signalLabels: Record<Signal, string> = {
   BULK: 'Other email',
 };
 export const signalRank: Record<Signal, number> = {
+  CREDENTIAL_SAVED: -1,
   ACCOUNT_RECOVERY: 0,
   POLICY_NOTICE: 1,
   SHIPPING: 2,
@@ -50,14 +53,21 @@ export const GmailOriginSchema = z
     limit: z.union([z.literal(100), z.literal(500), z.literal(1000)]),
   })
   .strict();
+export const PasswordOriginSchema = z
+  .object({
+    kind: z.literal('PASSWORD_MANAGER'),
+    urlColumn: z.enum(['url', 'website', 'login_uri']),
+  })
+  .strict();
+export const ImportOriginSchema = z.union([GmailOriginSchema, PasswordOriginSchema]);
 export const CandidateSchema = z
   .object({
     domain: DomainSchema,
     signal: SignalSchema,
-    signals: z.array(SignalSchema).min(1).max(6).optional(),
+    signals: z.array(SignalSchema).min(1).max(7).optional(),
     messageCount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     importedAt: z.iso.date(),
-    origin: GmailOriginSchema.optional(),
+    origin: ImportOriginSchema.optional(),
   })
   .strict()
   .refine(
@@ -66,6 +76,14 @@ export const CandidateSchema = z
       (c.signal === c.signals[0] &&
         JSON.stringify(c.signals) === JSON.stringify(canonicalSignals(c.signals))),
     'Signals must be unique, ordered, and agree with the strongest signal.',
+  )
+  .refine(
+    (c) =>
+      c.origin?.kind === 'PASSWORD_MANAGER'
+        ? c.signal === 'CREDENTIAL_SAVED' &&
+          (!c.signals || (c.signals.length === 1 && c.signals[0] === 'CREDENTIAL_SAVED'))
+        : c.signal !== 'CREDENTIAL_SAVED' && !c.signals?.includes('CREDENTIAL_SAVED'),
+    'Source and signal do not match.',
   )
   .transform((c) => ({ ...c, signals: c.signals ?? [c.signal] }));
 export type ImportCandidate = z.infer<typeof CandidateSchema>;
@@ -77,7 +95,7 @@ export const SummarySchema = z
     malformed: z.number().int().nonnegative(),
     candidates: z.number().int().nonnegative().max(MAX_DOMAINS),
     bytes: z.number().int().nonnegative(),
-    origin: GmailOriginSchema.optional(),
+    origin: ImportOriginSchema.optional(),
     limited: z.boolean().optional(),
   })
   .strict();
@@ -95,7 +113,7 @@ export const ImportResultSchema = z
       result.candidates.every(
         (c) => JSON.stringify(c.origin) === JSON.stringify(result.summary.origin),
       ) &&
-      (result.summary.origin
+      (result.summary.origin?.kind === 'GMAIL'
         ? result.summary.bytes === 0 &&
           result.summary.messages <= result.summary.origin.limit &&
           typeof result.summary.limited === 'boolean'
@@ -124,6 +142,7 @@ export const ImportWorkspaceSchema = z
     importedOnlyIds: z.array(z.string()).max(MAX_DOMAINS),
     pending: z.array(CandidateSchema).max(MAX_DOMAINS),
     rejectedDomains: z.array(DomainSchema).max(MAX_DOMAINS),
+    newSourceRejectedDomains: z.array(DomainSchema).max(MAX_DOMAINS).optional(),
     summary: SummarySchema.nullable(),
   })
   .strict();

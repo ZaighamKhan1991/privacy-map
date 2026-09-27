@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useWorkspace } from '../lib/workspace-context';
 import { companyRelationships, graphNodes, validateRelationship } from '../lib/domain/graph';
 import { importedEvidence, observationLabel } from '../lib/import/workspace';
@@ -24,7 +24,10 @@ import Panel from '../components/Panel';
 import { holdingGroup, holdingGroupLabels, HOLDING_DISCLAIMER } from '../lib/domain/holdings';
 import { BreachAttribution } from '../components/BreachCard';
 import { retrievedAt } from '../lib/data/breaches';
+import { RECORDS_INFERENCE_CAPTION } from '../lib/presentation/holdings';
 import { InferenceBadge } from '../components/HoldingsCard';
+import OwnershipGroups from '../components/Ownership';
+import { knowledgeAmount, knowledgeText } from '../lib/presentation/knowledge';
 
 export default function MapScreen() {
   const { view: queryView } = useLocalSearchParams<{ view?: string }>();
@@ -38,10 +41,15 @@ export default function MapScreen() {
 }
 function MapContent({ initialView }: { initialView: string }) {
   const { data, workspace, mode, companies: availableCompanies, breachChecks } = useWorkspace();
+  const records = Object.values(workspace.imports?.confirmed ?? {}).some(
+    (c) => c.origin?.kind === 'PASSWORD_MANAGER',
+  );
+  const inferenceDisclaimer = records ? RECORDS_INFERENCE_CAPTION : HOLDING_DISCLAIMER;
   const [view, setView] = useState(initialView);
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
   const [holding, setHolding] = useState('All holdings');
+  const [grouping, setGrouping] = useState('Holdings');
   const [focus, setFocus] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [legend, setLegend] = useState(false);
@@ -76,15 +84,24 @@ function MapContent({ initialView }: { initialView: string }) {
     (c) =>
       (category === 'All' || c.category === category) &&
       c.name.toLowerCase().includes(query.trim().toLowerCase()) &&
-      (mode === 'demo' || holding === 'All holdings' || holdingGroup(signals[c.id]) === holding),
+      (mode === 'demo' ||
+        grouping !== 'Holdings' ||
+        holding === 'All holdings' ||
+        holdingGroup(signals[c.id]) === holding),
   );
   const nodes = graphNodes(
     focus ? filtered.filter((c) => c.id === focus) : companies,
     category,
     query,
-    mode === 'personal' ? { grouping: 'holdings', signals, group: holding } : undefined,
+    mode === 'personal' && grouping === 'Holdings'
+      ? { grouping: 'holdings', signals, group: holding }
+      : undefined,
   ).map((node) => ({
     ...node,
+    knowledgeUnits: (node.memberIds ?? []).reduce(
+      (sum, id) => sum + knowledgeAmount(signals[id]).units,
+      0,
+    ),
     imported: node.company
       ? !!importSources[node.company.id]
       : node.memberIds?.some((id) => !!importSources[id]),
@@ -101,7 +118,7 @@ function MapContent({ initialView }: { initialView: string }) {
       <Body muted>
         {mode === 'demo'
           ? 'A fictional relationship diagram. Start with a category, then explore a company and its evidence.'
-          : 'Companies you chose to add. Solid lines show manual additions; dotted blue lines mark additions with mail evidence. Neither verifies accounts or transfers.'}
+          : 'Companies you chose to add. Solid lines show manual additions; dotted blue lines mark additions with import evidence. Neither verifies accounts or transfers.'}
       </Body>
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <View style={styles.row}>
@@ -110,13 +127,24 @@ function MapContent({ initialView }: { initialView: string }) {
           ))}
         </View>
         {mode === 'personal' && (
-          <View style={[styles.row, { maxWidth: '100%' }]}>
+          <View style={[styles.stack, { maxWidth: '100%' }]}>
+            {Platform.OS === 'web' && (
+              <Button
+                label="Import mail export"
+                variant="primary"
+                onPress={() => router.push('/import')}
+              />
+            )}
             <Button
-              label="Add or remove companies"
-              variant="primary"
+              label="Add a reviewed company"
+              variant={Platform.OS === 'web' ? 'secondary' : 'primary'}
               onPress={() => router.push('/setup')}
             />
-            <Button label="Import mail export" onPress={() => router.push('/import')} />
+            <Small>
+              A short list of hand-reviewed companies with published policy facts and control links.
+              Your own email providers are here because a mail import can never find them.
+            </Small>
+            {Platform.OS !== 'web' && <Small>Mail import is available in the web app.</Small>}
           </View>
         )}
       </View>
@@ -144,31 +172,49 @@ function MapContent({ initialView }: { initialView: string }) {
           />
           {mode === 'personal' && (
             <>
-              <InferenceBadge />
               <Filters
-                label="Group by possible holdings"
-                options={['All holdings', ...Object.values(holdingGroupLabels)]}
-                value={
-                  holding === 'All holdings'
-                    ? holding
-                    : holdingGroupLabels[holding as keyof typeof holdingGroupLabels]
-                }
+                label="Map grouping"
+                options={['Holdings', 'Category', 'Ownership']}
+                value={grouping}
                 onChange={(value) => {
-                  setHolding(
-                    Object.entries(holdingGroupLabels).find(([, label]) => label === value)?.[0] ??
-                      'All holdings',
-                  );
+                  setGrouping(value);
+                  setHolding('All holdings');
                   setFocus(null);
                 }}
               />
+              <InferenceBadge records={records} />
+              {grouping === 'Holdings' && (
+                <Filters
+                  label="Group by possible holdings"
+                  options={['All holdings', ...Object.values(holdingGroupLabels)]}
+                  value={
+                    holding === 'All holdings'
+                      ? holding
+                      : holdingGroupLabels[holding as keyof typeof holdingGroupLabels]
+                  }
+                  onChange={(value) => {
+                    setHolding(
+                      Object.entries(holdingGroupLabels).find(
+                        ([, label]) => label === value,
+                      )?.[0] ?? 'All holdings',
+                    );
+                    setFocus(null);
+                  }}
+                />
+              )}
               <Small>
-                {HOLDING_DISCLAIMER} Groups prioritize postal address, then billing, account, and
+                Thicker lines mean more inferred holdings, not greater certainty. Exact counts
+                appear in the accessible list.
+              </Small>
+              <Small>
+                {inferenceDisclaimer} Groups prioritize postal address, then billing, account, and
                 email clues; a company can have other inferred holdings shown in its details.
               </Small>
               <Small>
                 Basis: shipping subjects suggest a postal address; receipts suggest billing details;
                 reset, signup, or policy-change subjects suggest an account; sender traces suggest
-                an email address. No mail evidence means no holding is inferred.
+                an email address. {records && 'A saved login suggests an account. '}
+                Without imported evidence, no holding is inferred.
               </Small>
               <BreachAttribution date={retrievedAt} />
             </>
@@ -177,18 +223,22 @@ function MapContent({ initialView }: { initialView: string }) {
             {filtered.length} of {companies.length} companies shown
             {focus ? ' · One company focused in the diagram' : ''}
           </Small>
-          {view === 'Map view' && nodes.some((n) => n.company === null) && (
-            <Small>
-              Grouped into {nodes.length}{' '}
-              {mode === 'personal' ? 'possible-holdings groups' : 'categories'} because more than 10
-              companies match. Select a group to see its companies.
-            </Small>
-          )}
+          {view === 'Map view' &&
+            grouping !== 'Ownership' &&
+            nodes.some((n) => n.company === null) && (
+              <Small>
+                Grouped into {nodes.length}{' '}
+                {mode === 'personal' && grouping === 'Holdings'
+                  ? 'possible-holdings groups'
+                  : 'categories'}{' '}
+                because more than 10 companies match. Select a group to see its companies.
+              </Small>
+            )}
           <View style={styles.row}>
             <Badge>
               {mode === 'demo'
                 ? '– – Sample observed relationship'
-                : '━━ Added by you · · · Mail evidence attached'}
+                : '━━ Added by you · · · Import evidence attached'}
             </Badge>
             <Button label="Relationship legend" variant="quiet" onPress={() => setLegend(true)} />
           </View>
@@ -197,7 +247,10 @@ function MapContent({ initialView }: { initialView: string }) {
               Clear the search or choose another category to see your companies.
             </Empty>
           )}
-          {view === 'Map view' && filtered.length > 0 && (
+          {mode === 'personal' && grouping === 'Ownership' && (
+            <OwnershipGroups companies={filtered} />
+          )}
+          {view === 'Map view' && filtered.length > 0 && grouping !== 'Ownership' && (
             <Card style={{ padding: 12 }}>
               <Graph
                 nodes={nodes}
@@ -215,6 +268,7 @@ function MapContent({ initialView }: { initialView: string }) {
                   setQuery('');
                   setCategory('All');
                   setHolding('All holdings');
+                  setGrouping('Holdings');
                 }}
               />
             </Card>
@@ -242,7 +296,7 @@ function MapContent({ initialView }: { initialView: string }) {
           <Small>
             {mode === 'demo'
               ? 'Dashed lines are sample observations only. Broker observations do not establish an upstream transfer.'
-              : 'Every company was added by you. A mail-source badge means a sender trace is attached. Groups can contain both sources; expand them to inspect each company. Policy statements stay separate in company details.'}
+              : 'Every company was added by you. An import-source badge identifies the supplied evidence. Groups can contain both sources; expand them to inspect each company. Policy statements stay separate in company details.'}
           </Small>
           {relations.map(({ company: c, evidence: source }) => (
             <Card key={c.id} style={{ padding: 20 }}>
@@ -262,6 +316,7 @@ function MapContent({ initialView }: { initialView: string }) {
                     : 'Your list ━━ company · Added by you'}
                 </Badge>
                 {importSources[c.id] && <Badge>{observationLabel(importSources[c.id]!)}</Badge>}
+                {mode === 'personal' && <Small>{knowledgeText(signals[c.id])}</Small>}
                 {mode === 'personal' && (
                   <Small>
                     {breachChecks[c.id]?.sources.length
@@ -296,10 +351,19 @@ function MapContent({ initialView }: { initialView: string }) {
           </Body>
           <Body>━━ Added by you: a self-reported company selection.</Body>
           <Body>
-            · · · Blue dotted line: you confirmed a sender-domain suggestion from a mail export or
-            an authorized Gmail read. The manual selection and import evidence stay separate. A
-            message is a trace of contact, not proof of an account, current data holding, or
-            transfer.
+            Line width counts inferred holdings: Likely contributes twice as much as Possible. A
+            thicker line means more inferred holdings, not greater certainty. Width is capped for
+            legibility; the accessible list gives the exact counts. No inferred holdings is unknown,
+            not safe.
+          </Body>
+          <Body>
+            Ownership uses separate double rules labelled “is owned by.” Public website requests
+            appear in a separate company section. Neither is a personal data-transfer edge.
+          </Body>
+          <Body>
+            · · · Blue dotted line: you confirmed a domain from your mail or saved-login file.
+            Selection and import evidence stay separate. The source is named in company details; it
+            does not verify current account ownership, data holdings, or transfers.
           </Body>
           <Body>
             – – Sample observed: an authored observation in the fictional scenario. No real scanning
@@ -325,9 +389,9 @@ function MapContent({ initialView }: { initialView: string }) {
                 company details.
               </Body>
               <Body>
-                {HOLDING_DISCLAIMER} Holding groups describe estimates, not data transfers. A dotted
-                group line means at least one member has mail evidence; expand it to inspect each
-                member.
+                {inferenceDisclaimer} Holding groups describe estimates, not data transfers. A
+                dotted group line means at least one member has import evidence; expand it to
+                inspect each member.
               </Body>
               <BreachAttribution date={retrievedAt} />
             </>

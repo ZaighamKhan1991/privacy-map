@@ -86,11 +86,9 @@ export default function RequestActionCard({ action }: { action: RequestAction })
           <Text selectable style={styles.body}>{`Subject: ${text.subject}\n\n${text.body}`}</Text>
           <Button label="Copy request text" onPress={() => void copy()} />
           <Button label="Open email draft to suggested address ↗" onPress={() => void draft()} />
-          {Boolean(notice) && (
-            <View role="status" aria-live="polite">
-              <Body>{notice}</Body>
-            </View>
-          )}
+          <View role={notice ? 'status' : undefined} aria-live="polite" aria-atomic>
+            {notice ? <Body>{notice}</Body> : null}
+          </View>
           <Small>
             Opening or copying is not completion. Marking done is self-reported; it does not prove
             delivery or deletion or change any findings.

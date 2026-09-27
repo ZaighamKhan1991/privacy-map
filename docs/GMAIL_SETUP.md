@@ -20,6 +20,8 @@ If setup fails, check that Gmail API is enabled, the account is listed as a test
 
 ## What the user controls
 
+The import screen now explains navigation before leaving: confirmed companies and pending suggestions survive ordinary in-app navigation, while leaving Gmail clears the temporary connection. Reconnect only to read more, not to view existing companies. App navigation buttons show a warning with a link to review the existing saving options; no choice is enabled automatically. Browser Back remains available and preserves session state, with the consequence disclosed inline before navigation. Reload/close uses the browser's native warning where supported. A reload loses pending suggestions regardless of consent; it restores confirmed import details only under the relevant saving choice. See the before-fix [navigation diagnosis](SPRINT_1_2.md).
+
 - **Inbox** (default) or **All mail**. All mail includes archived and sent messages; spam and trash are excluded. Inbox misses archived relationships.
 - Maximum **100** (default), **500**, or **1,000** messages. The API's returned order is used; there is no promise of chronological coverage or a complete history. The metadata scope does not allow the Gmail `q` search parameter, so this implementation does not claim date-filtered search. [Messages list API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list).
 - Google permission is requested only after explicit clicks. Granting permission does not start a read. Every read requires the Read Gmail headers button; there is no automatic refresh or background scanner.

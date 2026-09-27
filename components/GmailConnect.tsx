@@ -5,6 +5,7 @@ export type GmailConnectProps = {
   onBusy: (busy: boolean) => void;
   onForget: () => void;
   rememberImports: boolean;
+  onAccessChange?: (connected: boolean) => void;
 };
 export default function GmailConnect(_: GmailConnectProps) {
   return (

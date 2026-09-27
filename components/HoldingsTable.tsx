@@ -21,7 +21,13 @@ export function Confidence({ children }: { children: string }) {
     </View>
   );
 }
-export default function HoldingsTable({ inferences }: { inferences: HoldingInference[] }) {
+export default function HoldingsTable({
+  inferences,
+  caption = INFERENCE_CAPTION,
+}: {
+  inferences: HoldingInference[];
+  caption?: string;
+}) {
   const rows: DataRow[] = inferences.map((item) => {
     const label = `${item.confidence === 'LIKELY' ? 'Likely holds' : 'May hold'}: ${holdingLabels[item.holding]}`;
     const confidence = (
@@ -43,7 +49,7 @@ export default function HoldingsTable({ inferences }: { inferences: HoldingInfer
   return (
     <DataTable
       testID="holdings-table"
-      caption={INFERENCE_CAPTION}
+      caption={caption}
       columns={['May hold', 'Confidence', 'Why']}
       compactColumns={['May hold · Confidence', 'Why']}
       rows={rows}

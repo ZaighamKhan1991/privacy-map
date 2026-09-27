@@ -4,11 +4,20 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "ignoreDeprecations": "6.0",
-    "types": ["node", "react"],
+    "types": ["react"],
     "paths": {
       "@/*": ["./*"]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "types.d.ts"
+  ],
   "exclude": ["node_modules", "dist", ".cache"]
 }

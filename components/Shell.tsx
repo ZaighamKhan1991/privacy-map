@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router';
 import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWorkspace } from '../lib/workspace-context';
+import { useNavigationGuard } from '../lib/navigation-context';
 import { Badge, Body, Button, colors, Icon, IconName, Small, styles } from './ui';
 
 const destinations: { label: string; path: '/overview' | '/map' | '/actions'; icon: IconName }[] = [
@@ -12,6 +13,7 @@ const destinations: { label: string; path: '/overview' | '/map' | '/actions'; ic
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const { mode, remember, rememberImports, ready, storageError } = useWorkspace();
+  const { requestNavigation } = useNavigationGuard();
   const path = usePathname();
   const { width } = useWindowDimensions();
   const mobile = width < 720;
@@ -47,7 +49,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           icon={d.icon}
           variant="quiet"
           current={path === d.path}
-          onPress={() => router.push(d.path)}
+          onPress={() => requestNavigation(() => router.push(d.path))}
         />
       ))}
     </View>
@@ -92,7 +94,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             label="Settings"
             icon="settings"
             variant="quiet"
-            onPress={() => router.push('/settings')}
+            onPress={() => requestNavigation(() => router.push('/settings'))}
           />
         </View>
         {mobile && !welcome && (
@@ -119,14 +121,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ width: '100%', maxWidth: 1060, alignSelf: 'center', gap: 24 }}>
-          {storageError && (
-            <View
-              role="alert"
-              style={{ backgroundColor: colors.amberBg, borderRadius: 12, padding: 16 }}
-            >
-              <Body>{storageError}</Body>
-            </View>
-          )}
+          <View
+            aria-live="assertive"
+            aria-atomic
+            role={storageError ? 'alert' : undefined}
+            style={
+              storageError
+                ? { backgroundColor: colors.amberBg, borderRadius: 12, padding: 16 }
+                : undefined
+            }
+          >
+            {storageError ? <Body>{storageError}</Body> : null}
+          </View>
           {ready ? children : <Body>Loading your workspace…</Body>}
           {!welcome && (
             <View style={{ paddingTop: 8 }}>

@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useWorkspace } from '../lib/workspace-context';
 import { HoldingSchema, holdingLabels, inferHoldings } from '../lib/domain/holdings';
-import { shortHoldingBasis } from '../lib/presentation/holdings';
+import { shortHoldingBasis, RECORDS_INFERENCE_CAPTION } from '../lib/presentation/holdings';
 import { retrievedAt } from '../lib/data/breaches';
 import { BreachAttribution } from './BreachCard';
 import { Confidence, INFERENCE_CAPTION } from './HoldingsTable';
@@ -13,6 +13,7 @@ export default function FootprintSummary({ wide }: { wide: boolean }) {
   const { workspace, companies, data, breachChecks } = useWorkspace();
   const selected = companies.filter((c) => workspace.companyIds.includes(c.id));
   const candidates = Object.values(workspace.imports?.confirmed ?? {});
+  const records = candidates.some((c) => c.origin?.kind === 'PASSWORD_MANAGER');
   const unreviewed = selected.filter(
     (c) => !data.facts.some((f) => f.companyId === c.id && f.value !== 'Unknown'),
   ).length;
@@ -21,6 +22,22 @@ export default function FootprintSummary({ wide }: { wide: boolean }) {
   ).length;
   const reported = Object.values(breachChecks).filter((c) => c.sources.length).length;
   const inferred = candidates.flatMap((c) => inferHoldings(c.signals ?? [c.signal]));
+  const companyHoldings = candidates.map((c) => inferHoldings(c.signals ?? [c.signal]));
+  const summary = [
+    ['POSTAL_ADDRESS', 'a postal address'],
+    ['BILLING', 'billing details'],
+    ['ACCOUNT', 'account details'],
+    ['EMAIL', 'an email address only'],
+  ]
+    .map(([holding, label]) => {
+      const count = companyHoldings.filter(
+        (items) =>
+          items.some((item) => item.holding === holding) &&
+          (holding !== 'EMAIL' || items.length === 1),
+      ).length;
+      return `${count} ${count === 1 ? 'company' : 'companies'} may hold ${label}`;
+    })
+    .join(' · ');
   const rows: DataRow[] = HoldingSchema.options
     .filter((holding) => inferred.some((i) => i.holding === holding))
     .map((holding) => {
@@ -53,15 +70,22 @@ export default function FootprintSummary({ wide }: { wide: boolean }) {
     >
       <Heading>What remains unknown</Heading>
       <Body>
-        Holdings unverified. {unreviewed}/{selected.length} companies lack reviewed policies;{' '}
-        {selected.length - candidates.length} lack mail evidence.
+        Holdings unverified. {unreviewed}/{selected.length}{' '}
+        {selected.length === 1
+          ? 'company lacks a reviewed policy'
+          : 'companies lack reviewed policies'}
+        ; {selected.length - candidates.length} lack {records ? 'import' : 'mail'} evidence.
       </Body>
-      <Heading level={3}>{candidates.length} confirmed mail companies</Heading>
+      <Heading level={3}>
+        {candidates.length} confirmed {records ? 'import' : 'mail'}{' '}
+        {candidates.length === 1 ? 'company' : 'companies'}
+      </Heading>
       <Small>Unconfirmed and unread records excluded.</Small>
+      <Body>What your records suggest: {summary}.</Body>
       {!!rows.length && (
         <DataTable
           testID="holdings-table"
-          caption={INFERENCE_CAPTION}
+          caption={records ? RECORDS_INFERENCE_CAPTION : INFERENCE_CAPTION}
           columns={['May hold', 'Companies · Confidence', 'Why']}
           compactColumns={['May hold · Companies · Confidence', 'Why']}
           rows={rows}

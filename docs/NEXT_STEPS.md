@@ -1,6 +1,10 @@
-# Next steps after v0.4
+# Next steps after Sprint 3 / tracker work
 
 Try the new flow with a small, deliberately chosen mail sample: review a sender's possible holdings, inspect its dated company breach history, and prepare a data-access request. Verify the privacy contact through the company before filling placeholders in your own mail app. Privacy Map sends nothing and does not receive the company's reply. A company-provided response is the next source that could clarify actual holdings; mail patterns alone cannot do that.
+
+The latest status is in [SPRINT_3_5](SPRINT_3_5.md). Guided self-audit, reviewed ownership grouping, inferred-holding line widths, and a limited public website-request snapshot are now available. Use [SELF_AUDIT](SELF_AUDIT.md), [OWNERSHIP_GRAPH](OWNERSHIP_GRAPH.md), and [TRACKERS](TRACKERS.md) to interpret their limits.
+
+Three inputs remain outstanding: the missing v0.2 Part B §§5–6 for the exact personal floor score; the real failing Gmail 403 `error.errors[0].reason`; and an inspectable real Takeout export layout. The latter is a prerequisite to Sprint 5’s other provider exports and response-named recipient edges. Do not infer any of these missing inputs. Provider exports must be verified individually, retain no identity values, and never unlock SOLD_TO/TRAINED_ON.
 
 ## Independent review
 
@@ -18,6 +22,6 @@ The public breach snapshot must be deliberately refreshed and reviewed by a deve
 
 ## Separate future decisions
 
-Personal scoring stays deferred: inferred holdings and company reports do not establish personal exposure. Do not implement the older proposed Part B merely because v0.4 adds more clues. Any future score needs explicit authorization, useful coverage accounting, and independent review of its meaning and incentives.
+Personal scoring is now authorized by the Sprints 3–5 brief but awaits the referenced original specification. Do not substitute guessed weights or thresholds. App-performed N-of-13 check coverage is separate from a score, and self-audit reports, ownership, public website requests and task completion must never change the number. Independent review of the floor, monotonicity, coverage threshold and arbitrary-version labeling remains necessary.
 
-Company-response import, another mail provider, personal breach-address lookups, background reads, AI/search, or broker/removal integrations need separately designed consent, identity/source validation, minimal retention, and failure behavior. Public search cannot establish a model's private training history. This roadmap authorizes none of those integrations. Commit, push, merge, or deploy only when the user explicitly asks.
+The specified company-response imports are authorized only after their stated real-export prerequisites. Another mail provider, personal breach-address lookups, background reads, AI/search, or broker/removal integrations need separately designed consent, identity/source validation, minimal retention, and failure behavior. Public search cannot establish a model's private training history. This roadmap authorizes none of those integrations. Commit, push, merge, or deploy only when the user explicitly asks.

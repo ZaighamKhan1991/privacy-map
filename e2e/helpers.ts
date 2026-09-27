@@ -1,5 +1,11 @@
 import { expect, Page } from '@playwright/test';
 
+export async function continueImportNavigation(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Before you leave your import' });
+  if (await dialog.isVisible())
+    await dialog.getByRole('button', { name: 'Continue for this session', exact: true }).click();
+}
+
 export async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

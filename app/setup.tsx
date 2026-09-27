@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Text, useWindowDimensions, View } from 'react-native';
+import { MAX_DOMAINS } from '../lib/import/models';
 import { catalog } from '../lib/data/catalog';
 import { useWorkspace } from '../lib/workspace-context';
 import {
@@ -22,6 +23,8 @@ export default function Setup() {
   const [category, setCategory] = useState('All');
   const wide = useWindowDimensions().width > 800;
   const selected = state.personal.companyIds;
+  const rejectionFull = (state.personal.imports?.rejectedDomains.length ?? 0) >= MAX_DOMAINS;
+  const removalBlocked = (id: string) => rejectionFull && !!state.personal.imports?.confirmed[id];
   const filtered = catalog.companies.filter(
     (c) =>
       (category === 'All' || c.category === category) &&
@@ -71,6 +74,7 @@ export default function Setup() {
                   key={c.id}
                   label={`Remove ${c.name}`}
                   icon="close"
+                  disabled={removalBlocked(c.id)}
                   onPress={() => dispatch({ type: 'REMOVE', mode, companyId: c.id })}
                 />
               ))}
@@ -80,9 +84,16 @@ export default function Setup() {
         )}
         <Small>
           Removing a company stops showing it and clears its task progress. It does not delete data
-          held by that company.
+          held by that company. Imported domains also stay hidden on later imports while the removal
+          decision is retained.
         </Small>
       </Card>
+      {rejectionFull && (
+        <Body>
+          The import decision limit is full. Clear app data in Settings before removing more
+          imported companies.
+        </Body>
+      )}
       <Search value={query} onChange={setQuery} />
       <Filters
         options={['All', ...new Set(catalog.companies.map((c) => c.category))]}
@@ -104,6 +115,7 @@ export default function Setup() {
                 <Button
                   label={selected.includes(c.id) ? `${c.name} selected` : `Add ${c.name}`}
                   selected={selected.includes(c.id)}
+                  disabled={selected.includes(c.id) && removalBlocked(c.id)}
                   onPress={() =>
                     dispatch({
                       type: selected.includes(c.id) ? 'REMOVE' : 'ADD',

@@ -1,5 +1,7 @@
 # Mail-derived holdings · v0.4.1
 
+The Sprint 1/2 update adds one separately sourced rule: `CREDENTIAL_SAVED` → `ACCOUNT` / `LIKELY`, with basis **A saved login for this site exists in the file you provided.** A saved-login file alone does not imply an email-address holding. Its source observation and table caption explain stale/shared credentials and unverified current ownership. Pure mail retains the rules and caption below; mixed overview/map sources use a records-specific caption. Source provenance remains distinct from published policy. See [PASSWORD_IMPORT](PASSWORD_IMPORT.md).
+
 Privacy Map estimates what a sender **likely holds** or **may hold** from classified mail patterns. It has not inspected that company's database. An inference is a sixth, separate meaning alongside user selection, published policy, mail observation, fiction, and a check that never ran. It is neither a `PolicyFact` nor an `ExposureFinding`.
 
 ## Rules
@@ -15,7 +17,7 @@ Privacy Map estimates what a sender **likely holds** or **may hold** from classi
 | TRANSACTION             | BILLING          | LIKELY     | A receipt, invoice or order confirmation was sent to you.            |
 | SHIPPING                | POSTAL_ADDRESS   | LIKELY     | A shipping or delivery message was sent to you.                      |
 
-An empty set produces no inference. BULK produces EMAIL only. A generic receipt never produces a postal-address inference: it may concern digital goods. SHIPPING recognizes `has shipped`, `out for delivery`, `your delivery`, `tracking number`, and `on its way`, case-insensitively, before transaction patterns.
+An empty set produces no inference. BULK produces EMAIL only. A generic receipt never produces a postal-address inference: it may concern digital goods. Postal-address and billing inferences now require phrase-shaped subject evidence: for example, `your package is on its way` or `your receipt`, with a marketing negative gate. Bare `on its way`, `invoice` and `receipt` no longer suffice. Prefer BULK over a false strong signal; promotional templates or sales must not mint postal-address or billing claims. Signal enums, priority, and this holdings mapping remain unchanged. See [IMPORT](IMPORT.md) for the exact scope and the narrow genuine-event/promotion-suffix exception.
 
 Duplicate holdings collapse to one result, retaining the higher confidence. Ties choose the first signal in the fixed signal priority. Results follow the holding-enum order, making combinations deterministic. These are restrained heuristics: a receipt need not imply stored payment-card details, and shipping may concern a gift or third-party recipient. None of the output reveals an actual email address, payment detail, or postal address.
 
@@ -37,7 +39,7 @@ Personal maps group above ten nodes by the strongest applicable holding group: p
 
 Both parsers retain the sorted, unique **union of per-message classifications** within one read, while keeping `signal` as the strongest class for existing ordering. A message itself still receives one highest-priority class. Priority is ACCOUNT_RECOVERY, POLICY_NOTICE, SHIPPING, TRANSACTION, SIGNUP, BULK. Raw subjects are discarded, not saved alongside the union.
 
-Strict candidate validation rejects duplicate/unsorted unions or a union whose first element differs from `signal`. Older v2 records without `signals` normalize to `[signal]` without changing dates, counts, or provenance. Previously discarded weaker signals cannot be reconstructed. Re-import does not silently overwrite an already confirmed record; remove that company and explicitly review a fresh read if a replacement is desired. Existing v1 records still require the documented fresh-start path.
+Strict candidate validation rejects duplicate/unsorted unions or a union whose first element differs from `signal`. Older v2 records without `signals` normalize to `[signal]` without changing dates, counts, or provenance. Previously discarded weaker signals cannot be reconstructed. Re-import does not silently overwrite an already confirmed record; remove that company, use **Suggest again** for its domain on the import screen, then explicitly review a fresh read if a replacement is desired. This only changes eligibility for the next read; it does not add the company automatically. Existing v1 records still require the documented fresh-start path.
 
 The union is saved only with the separate import-details opt-in. Derived holdings themselves are recomputed locally and never persisted. An older app can reject new v0.4 records rather than incorrectly interpret them; use the current app to reopen them.
 

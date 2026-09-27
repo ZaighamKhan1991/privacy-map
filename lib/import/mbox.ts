@@ -11,15 +11,38 @@ import {
 
 const MAX_LINE = 16 * 1024;
 const MAX_HEADERS = 64 * 1024;
-const ENVELOPE =
+export const ENVELOPE =
   /^From \S+ (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2} \d{2}:\d{2}(?::\d{2})?(?: [\w+-]+)? \d{4}(?: .*)?$/;
+// Prefer a weak mail trace to a false holding. Bare product/topic words are not events.
 const triggers: [Signal, RegExp][] = [
-  ['ACCOUNT_RECOVERY', /reset your password|password reset|verify your email|confirm your email/i],
-  ['POLICY_NOTICE', /privacy policy|terms of service|terms of use|changes to our terms/i],
-  ['SHIPPING', /has shipped|out for delivery|your delivery|tracking number|on its way/i],
-  ['TRANSACTION', /receipt|invoice|order confirmation|your order/i],
-  ['SIGNUP', /welcome to|thanks for signing up|your new account/i],
+  [
+    'ACCOUNT_RECOVERY',
+    /\b(?:reset your password|password reset|verify your email|confirm your email)\b/i,
+  ],
+  [
+    'POLICY_NOTICE',
+    /(?:^|:\s*)(?:(?:updates? to (?:our|the)|we have updated our) (?:privacy policy|terms of (?:service|use))|(?:our )?(?:privacy policy|terms of (?:service|use)) (?:update|has been updated)|changes to our terms(?: of (?:service|use))?)[.!]?$/i,
+  ],
+  [
+    'SHIPPING',
+    /\b(?:your (?:order|package|parcel) (?:has shipped|shipped|is (?:on its way|out for delivery))|your delivery(?: is (?:scheduled|arriving|out for delivery)|$)|your tracking number\s*[:#]|tracking number:\s*[a-z0-9])/i,
+  ],
+  [
+    'TRANSACTION',
+    /\b(?:your (?:receipt|invoice)\b|(?:receipt|invoice) (?:for|from)\b|payment receipt\b|invoice (?:#[a-z0-9]|attached\b)|order confirmation\b|your order (?:#[a-z0-9]|(?:is |has been )?confirmed\b))/i,
+  ],
+  [
+    'SIGNUP',
+    /\b(?:thanks for signing up|your new account(?: is ready| has been created)|welcome to [a-z][\w-]+[.!]?$)/i,
+  ],
 ];
+const marketing =
+  /\b(?:sale|savings|discounts?|deals?|offers?|save up to|limited time|shop now|newsletter|unsubscribe|last chance|black friday|cyber monday|templates?|guide|tutorial|invoice software|invoice generator|receipt books?)\b|\d+(?:\.\d+)?\s*%\s*off\b|(?:save|off|discount)\s*[$£€]\s*\d|[$£€]\s*\d+(?:\.\d+)?\s*(?:off|discount)|\bfree\s+(?:invoice|receipt|delivery|shipping|book|tote|gift|template)|\bwelcome to (?:summer|winter|spring|autumn|fall)\b/i;
+// A separate promotional suffix cannot erase an already stated, concrete order/payment event.
+// It must follow a delimiter; marketing in the event clause still wins. Signup/policy ambiguity
+// never receives this exception.
+const completedEvent =
+  /(?:^|:\s*)(?:your (?:order|package|parcel) (?:has shipped|shipped|is (?:on its way|out for delivery))|your (?:receipt|invoice)\b|payment receipt\b|receipt for order\b|order confirmation\b)/i;
 // Decode only RFC 2047 header words. Decoded subjects never leave this function's caller.
 function decodeSubject(subject: string) {
   return subject
@@ -47,8 +70,20 @@ function decodeSubject(subject: string) {
     );
 }
 export function classifySubject(subject: string): Signal {
-  const text = decodeSubject(subject);
-  return triggers.find(([, pattern]) => pattern.test(text))?.[0] ?? 'BULK';
+  const text = decodeSubject(subject).replace(/\s+/g, ' ').trim();
+  const match = triggers.find(([, pattern]) => pattern.test(text));
+  if (!match) return 'BULK';
+  if (!marketing.test(text)) return match[0];
+  const firstClause = text.split(/\s+[—–|]\s+|\s+-\s+|;\s*|,?\s+(?=plus\b)/i)[0]!;
+  if (
+    ['SHIPPING', 'TRANSACTION'].includes(match[0]) &&
+    firstClause !== text &&
+    !marketing.test(firstClause) &&
+    completedEvent.test(firstClause) &&
+    match[1].test(firstClause)
+  )
+    return match[0];
+  return 'BULK';
 }
 export function senderDomain(from: string): string | null {
   // Conservative single-mailbox parsing. Ambiguous or exotic address syntax stays unclassified.
@@ -235,7 +270,7 @@ export async function parseMbox(
     finishMessage();
     if (!messages)
       throw new Error(
-        'No supported MBOX messages were found. Choose an extracted .mbox mail file, not a ZIP archive.',
+        'No supported MBOX messages were found. Choose a mail file with MBOX envelope lines, such as a Thunderbird folder file or the mbox file inside an Apple Mail export. Single .eml messages and folders are not supported.',
       );
     options.onProgress?.(bytes);
     return ImportResultSchema.parse({

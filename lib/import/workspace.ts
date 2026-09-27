@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { catalog } from '../data/catalog';
 import { discoveredId } from '../data/senders';
 import { requestCompany } from '../domain/requests';
+import { CheckRunsSchema } from '../domain/checks';
+import { AuditReportsSchema } from '../domain/self-audit';
 import {
   ActionStatusSchema,
   Dataset,
@@ -30,7 +32,30 @@ export function allCompanies(workspace: Workspace, data: Dataset): WorkspaceComp
   return [...data.companies, ...(workspace.imports?.discovered ?? [])];
 }
 export function importedEvidence(companyId: string, candidate: ImportCandidate): Evidence {
-  const gmail = candidate.origin;
+  const gmail = candidate.origin?.kind === 'GMAIL' ? candidate.origin : undefined;
+  if (candidate.origin?.kind === 'PASSWORD_MANAGER')
+    return EvidenceSchema.parse({
+      id: `imported-${companyId}`,
+      claim: `A saved login for ${candidate.domain} appears in the password CSV you provided.`,
+      sourceKind: 'OBSERVED',
+      scope: 'USER_SPECIFIC',
+      isDemo: false,
+      sourceTitle: 'Your explicitly selected password CSV',
+      observationMethod: 'PASSWORD_CSV',
+      url: null,
+      excerpt: null,
+      retrievedAt: candidate.importedAt,
+      reviewedAt: null,
+      publishedAt: null,
+      product: candidate.domain,
+      region: 'Not assessed',
+      conditions: `${candidate.messageCount} saved login row(s) with this site domain. Only the URL column is selected for parsing.`,
+      confidence: 'CONDITIONAL',
+      rationale:
+        'The file contains a saved login; account ownership and current validity are not verified.',
+      limitations:
+        'Saved logins can be stale, shared, or belong to someone else. This does not prove a current account or a company data holding. Usernames, passwords, full URLs, paths, and file names are not retained.',
+    });
   return EvidenceSchema.parse({
     id: `imported-${companyId}`,
     claim: `A message from ${candidate.domain} with a ${signalLabels[candidate.signal].toLowerCase()} subject pattern ${gmail ? 'was returned by Gmail during the read you authorized' : 'appears in the mail export you provided'}.`,
@@ -60,6 +85,7 @@ export function importedEvidence(companyId: string, candidate: ImportCandidate):
   });
 }
 export function observationLabel(evidence: Evidence) {
+  if (evidence.observationMethod === 'PASSWORD_CSV') return 'Found in your saved-login file';
   return evidence.observationMethod === 'GMAIL_API'
     ? 'Found through your Gmail connection'
     : 'Found in your own export';
@@ -69,6 +95,8 @@ export const PersonalWorkspaceSchema = z
     companyIds: z.array(z.string()).max(MAX_DOMAINS + catalog.companies.length),
     progress: z.record(z.string(), ActionStatusSchema),
     imports: ImportWorkspaceSchema.optional(),
+    checks: CheckRunsSchema.optional(),
+    auditReports: AuditReportsSchema.optional(),
   })
   .strict()
   .superRefine((workspace, ctx) => {
@@ -122,6 +150,12 @@ export const PersonalWorkspaceSchema = z
       fail('Invalid rejection decisions.');
     const pending = imports.pending.map((c) => c.domain);
     if (
+      new Set(imports.newSourceRejectedDomains ?? []).size !==
+        (imports.newSourceRejectedDomains?.length ?? 0) ||
+      imports.newSourceRejectedDomains?.some((domain) => !imports.rejectedDomains.includes(domain))
+    )
+      fail('Invalid new-source rejection provenance.');
+    if (
       new Set(pending).size !== pending.length ||
       pending.some(
         (domain) => confirmedDomains.has(domain) || imports.rejectedDomains.includes(domain),
@@ -134,49 +168,86 @@ export function adoptSaved(
   local: Workspace,
   saved: Workspace,
   includesImports: boolean,
+  includesNewSources = false,
+  includesAudits = false,
 ): Workspace {
+  const auditReports = includesAudits ? saved.auditReports : local.auditReports;
+  saved = { ...saved, auditReports };
+  const checks = [...(local.checks ?? []), ...(saved.checks ?? [])].reduce(
+    (all, run) => {
+      const previous = all.find((c) => c.id === run.id);
+      if (!previous) all.push(run);
+      else if (run.runAt > previous.runAt) all[all.indexOf(previous)] = run;
+      return all;
+    },
+    [] as NonNullable<Workspace['checks']>,
+  );
   const localImports = local.imports;
-  if (!localImports) return saved;
-  if (!includesImports)
-    return {
-      ...saved,
-      companyIds: [...new Set([...saved.companyIds, ...localImports.importedOnlyIds])],
-      progress: {
-        ...Object.fromEntries(
-          Object.entries(local.progress).filter(([id]) => {
-            const owner =
-              catalog.actions.find((a) => a.id === id)?.companyId ??
-              requestCompany(id, local.companyIds);
-            return (
-              owner &&
-              localImports.importedOnlyIds.includes(owner) &&
-              !saved.companyIds.includes(owner)
-            );
-          }),
-        ),
-        ...saved.progress,
-      },
-      imports: {
-        ...localImports,
-        importedOnlyIds: localImports.importedOnlyIds.filter(
-          (id) => !saved.companyIds.includes(id),
-        ),
-        confirmed: Object.fromEntries(
-          Object.entries(localImports.confirmed).filter(
-            ([id]) => saved.companyIds.includes(id) || localImports.importedOnlyIds.includes(id),
-          ),
-        ),
-      },
-    };
+  if (!localImports) return { ...saved, ...(checks.length ? { checks } : {}) };
   const imports = saved.imports ?? emptyImport();
-  const reviewed = new Set([
-    ...Object.values(imports.confirmed).map((c) => c.domain),
-    ...imports.rejectedDomains,
-  ]);
+  const privateEntries = Object.entries(localImports.confirmed).filter(
+    ([, c]) => !includesImports || (!includesNewSources && c.origin?.kind === 'PASSWORD_MANAGER'),
+  );
+  const privateIds = new Set(privateEntries.map(([id]) => id));
+  const privateOnly = localImports.importedOnlyIds.filter((id) => privateIds.has(id));
+  const companyIds = [...new Set([...saved.companyIds, ...privateOnly])];
+  const confirmed = {
+    ...imports.confirmed,
+    ...Object.fromEntries(privateEntries.filter(([id]) => companyIds.includes(id))),
+  };
+  const confirmedDomains = new Set(Object.values(confirmed).map((c) => c.domain));
+  const rejectedDomains = [
+    ...new Set([
+      ...imports.rejectedDomains,
+      ...localImports.rejectedDomains.filter(
+        (d) =>
+          !includesImports ||
+          (!includesNewSources && localImports.newSourceRejectedDomains?.includes(d)),
+      ),
+    ]),
+  ].filter((d) => !confirmedDomains.has(d));
+  const reviewed = new Set([...confirmedDomains, ...rejectedDomains]);
+  const manualSaved = saved.companyIds.filter((id) => !imports.importedOnlyIds.includes(id));
+  const privateProgress = Object.fromEntries(
+    Object.entries(local.progress).filter(([id]) => {
+      const owner =
+        catalog.actions.find((a) => a.id === id)?.companyId ?? requestCompany(id, local.companyIds);
+      return owner && privateOnly.includes(owner) && !saved.companyIds.includes(owner);
+    }),
+  );
   return {
     ...saved,
+    companyIds,
+    progress: { ...privateProgress, ...saved.progress },
+    ...(checks.length ? { checks } : {}),
     imports: {
       ...imports,
+      confirmed,
+      discovered: [
+        ...new Map(
+          [
+            ...imports.discovered,
+            ...localImports.discovered.filter((c) => privateIds.has(c.id)),
+          ].map((c) => [c.id, c]),
+        ).values(),
+      ],
+      importedOnlyIds: [...new Set([...imports.importedOnlyIds, ...privateOnly])].filter(
+        (id) => !manualSaved.includes(id),
+      ),
+      rejectedDomains,
+      ...([
+        ...(imports.newSourceRejectedDomains ?? []),
+        ...(localImports.newSourceRejectedDomains ?? []),
+      ].length
+        ? {
+            newSourceRejectedDomains: [
+              ...new Set([
+                ...(imports.newSourceRejectedDomains ?? []),
+                ...(localImports.newSourceRejectedDomains ?? []),
+              ]),
+            ].filter((d) => rejectedDomains.includes(d)),
+          }
+        : {}),
       pending: localImports.pending.filter((c) => !reviewed.has(c.domain)),
       summary: localImports.summary,
     },

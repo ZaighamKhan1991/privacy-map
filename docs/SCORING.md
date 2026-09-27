@@ -4,6 +4,12 @@ These calculations demonstrate a report interface. They are not scientifically v
 
 Implementation: `lib/domain/scoring.ts`. Fixtures: `lib/data/demo.ts`.
 
+## Current scoring blocker (2026-09-13)
+
+The Sprints 3–5 brief now authorizes the personal floor model from v0.2 Part B, §§5–6. That source file is missing from its supplied path and was not found in local document/attachment searches; the exact sections have been requested. The new brief gives seven invariants but not the original input/weight/coverage-threshold specification. No personal number or substitute algorithm is shipped until those sections are available. This is an outstanding requirement, not completed Sprint 4.
+
+The registry’s N-of-13 app-performed check coverage is distinct from any score denominator. Self-audit reports are separate USER_REPORTED evidence, never app checks or scoring inputs. Ownership, public crawl requests, policy facts and user task completion are not scoring inputs. Personal scores currently remain null; demo sample-1.0 remains 48 (6/8) and 78 (4/5).
+
 ## v0.2 scope
 
 The current v0.4 build adds mail-derived holdings estimates, bundled company breach history, and generated request templates. Personal scores remain null after confirmations, company report matches, and task completion. These are not identity-matched personal exposures and never enter the fictional sample score. The older proposed personal-1.0 / Part B model remains deferred; no implementation or validation of it is claimed.

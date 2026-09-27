@@ -21,6 +21,11 @@ export const holdingLabels: Record<Holding, string> = {
 export const HOLDING_DISCLAIMER =
   'This is an inference from your mail; it is not a company-published statement and is not verified.';
 const rules: Partial<Record<Signal, HoldingInference>> = {
+  CREDENTIAL_SAVED: {
+    holding: 'ACCOUNT',
+    confidence: 'LIKELY',
+    basis: 'A saved login for this site exists in the file you provided.',
+  },
   ACCOUNT_RECOVERY: {
     holding: 'ACCOUNT',
     confidence: 'LIKELY',
@@ -50,9 +55,16 @@ const rules: Partial<Record<Signal, HoldingInference>> = {
 export function inferHoldings(signals: Signal[]): HoldingInference[] {
   const parsed = z.array(SignalSchema).parse(signals);
   if (!parsed.length) return [];
-  const holdings = new Map<Holding, HoldingInference>([
-    ['EMAIL', { holding: 'EMAIL', confidence: 'LIKELY', basis: 'They sent mail to your address.' }],
-  ]);
+  const holdings = new Map<Holding, HoldingInference>(
+    parsed.some((s) => s !== 'CREDENTIAL_SAVED')
+      ? [
+          [
+            'EMAIL',
+            { holding: 'EMAIL', confidence: 'LIKELY', basis: 'They sent mail to your address.' },
+          ],
+        ]
+      : [],
+  );
   for (const signal of canonicalSignals(parsed)) {
     const rule = rules[signal];
     if (
@@ -83,5 +95,5 @@ export const holdingGroupLabels = {
   BILLING: 'Likely billing details',
   ACCOUNT: 'Possible or likely account',
   EMAIL: 'Email clue only',
-  UNKNOWN: 'No mail evidence',
+  UNKNOWN: 'No import evidence',
 };

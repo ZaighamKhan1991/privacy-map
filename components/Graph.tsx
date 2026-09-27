@@ -3,6 +3,7 @@ import { PanResponder, Text, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { graphLayout, GraphNode } from '../lib/domain/graph';
 import { Mode } from '../lib/domain/models';
+import { knowledgeStroke } from '../lib/presentation/knowledge';
 import { Badge, Button, colors, Small, styles } from './ui';
 
 export default function Graph({
@@ -77,7 +78,7 @@ export default function Graph({
                   x2={n.x}
                   y2={n.y}
                   stroke={n.imported ? '#375F8A' : '#6F8A7C'}
-                  strokeWidth={1.4}
+                  strokeWidth={mode === 'demo' ? 1.4 : knowledgeStroke(n.knowledgeUnits ?? 0)}
                   strokeDasharray={mode === 'demo' ? '6 5' : n.imported ? '2 4' : undefined}
                 />
               ))}

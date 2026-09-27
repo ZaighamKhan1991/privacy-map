@@ -30,7 +30,9 @@ export function EvidenceContent({ evidence: e }: { evidence: Evidence }) {
             ? 'General policy · not personal evidence'
             : e.sourceKind === 'OBSERVED'
               ? observationLabel(e)
-              : 'Added by you'}
+              : e.id.startsWith('self-audit-')
+                ? 'Reported by you · not verified'
+                : 'Added by you'}
       </Badge>
       <Heading level={3}>Claim</Heading>
       <Body>{e.claim}</Body>

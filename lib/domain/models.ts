@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { DiscoveredCompany, ImportWorkspace } from '../import/models';
+import type { CheckRun } from './checks';
+import type { AuditReport } from './self-audit';
 
 export const ModeSchema = z.enum(['demo', 'personal']);
 export type Mode = z.infer<typeof ModeSchema>;
@@ -45,7 +47,7 @@ export const EvidenceSchema = z
     rationale: z.string(),
     limitations: z.string(),
     isDemo: z.boolean(),
-    observationMethod: z.enum(['MAIL_EXPORT', 'GMAIL_API']).optional(),
+    observationMethod: z.enum(['MAIL_EXPORT', 'GMAIL_API', 'PASSWORD_CSV']).optional(),
   })
   .strict()
   .superRefine((e, ctx) => {
@@ -208,6 +210,8 @@ export type Workspace = {
   companyIds: string[];
   progress: Record<string, ActionStatus>;
   imports?: ImportWorkspace;
+  checks?: CheckRun[];
+  auditReports?: AuditReport[];
 };
 export type Dataset = {
   companies: Company[];

@@ -12,6 +12,10 @@ export default function Settings() {
     rememberImports,
     toggleRemember,
     toggleRememberImports,
+    rememberNewSources,
+    rememberAudits,
+    renewAuditConsent,
+    renewImportConsent,
     removeSavedCopy,
     reloadSaved,
     clearAll,
@@ -88,11 +92,16 @@ export default function Settings() {
         </Small>
         <Heading>Save import details separately</Heading>
         <Body>
-          Confirmed sender domains can reveal sensitive relationships. This separate choice saves
+          The updated choice also saves your structured self-audit answers, question kinds, and
+          report dates. No account details or free text are saved.
+        </Body>
+        <Body>
+          Confirmed domains can reveal sensitive relationships. This separate choice saves
           discovered domains, your category labels, observed signal classes and count, import dates,
-          Gmail read scope when applicable, and rejected domains. This choice applies to file
-          imports and Gmail suggestions. Subjects, addresses before the @ sign, message bodies,
-          filenames, the review queue, and parse summaries are never saved.
+          Gmail read scope when applicable, and rejected domains. This choice also saves confirmed
+          password-file site domains with source type, URL-column name, row counts, and check run
+          dates. Subjects, usernames, passwords, full URLs, message bodies, filenames, the review
+          queue, and parse summaries are never saved.
         </Body>
         <Button
           label={
@@ -109,6 +118,24 @@ export default function Settings() {
             ? 'Import saving is on. Turning it off removes import details from the saved copy while keeping this session.'
             : 'Import saving is off. Enable Remember first, then make this separate choice if you want it.'}
         </Small>
+        {rememberImports && !rememberNewSources && (
+          <>
+            <Body>
+              Your earlier consent saves mail imports only. New saved-login domains and check
+              history remain session-only until you accept the updated saving choice.
+            </Body>
+            <Button label="Allow saving new import sources" onPress={renewImportConsent} />
+          </>
+        )}
+        {rememberImports && rememberNewSources && !rememberAudits && (
+          <>
+            <Body>
+              Your earlier saving choice does not include self-audit answers. They remain
+              session-only until you accept this update.
+            </Body>
+            <Button label="Allow saving self-audit answers" onPress={renewAuditConsent} />
+          </>
+        )}
         <Small>
           Saved tabs share personal selections and progress. Changes from another saved tab update
           this tab when there are no pending saved edits. Conflicts preserve your current session

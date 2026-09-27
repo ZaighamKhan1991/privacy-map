@@ -9,6 +9,7 @@ import ActionCard from '../components/ActionCard';
 import Panel from '../components/Panel';
 import EvidencePanel from '../components/EvidencePanel';
 import FootprintSummary from '../components/FootprintSummary';
+import CheckSummary from '../components/CheckSummary';
 
 export default function Overview() {
   const { data, mode, workspace } = useWorkspace();
@@ -29,6 +30,7 @@ export default function Overview() {
       <View style={styles.stack}>
         <Heading level={1}>Your privacy overview</Heading>
         <FootprintSummary wide={false} />
+        <CheckSummary />
         <View style={styles.row}>
           <Button label="Import mail export" onPress={() => router.push('/import')} />
           <Button label="Explore map" onPress={() => router.push('/map')} />

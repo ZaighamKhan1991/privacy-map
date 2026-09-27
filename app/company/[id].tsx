@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useWorkspace } from '../../lib/workspace-context';
 import { addedEvidence, validateRelationship } from '../../lib/domain/graph';
+import { MAX_DOMAINS } from '../../lib/import/models';
 import { importedEvidence, observationLabel } from '../../lib/import/workspace';
 import { CategorySchema, Evidence } from '../../lib/domain/models';
 import {
@@ -22,6 +23,8 @@ import TaskCard from '../../components/TaskCard';
 import HoldingsCard from '../../components/HoldingsCard';
 import BreachCard from '../../components/BreachCard';
 import Panel from '../../components/Panel';
+import { OwnershipLine } from '../../components/Ownership';
+import WebsiteTrackers from '../../components/WebsiteTrackers';
 
 export default function CompanyDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,6 +49,8 @@ export default function CompanyDetail() {
       : addedEvidence(company);
   const facts = data.facts.filter((f) => f.companyId === id);
   const candidate = mode === 'personal' ? workspace.imports?.confirmed[company.id] : undefined;
+  const removalBlocked =
+    !!candidate && (workspace.imports?.rejectedDomains.length ?? 0) >= MAX_DOMAINS;
   const importSource = candidate ? importedEvidence(company.id, candidate) : null;
   return (
     <View style={styles.stack}>
@@ -59,10 +64,12 @@ export default function CompanyDetail() {
         <View style={styles.grow}>
           <Heading level={1}>{company.name}</Heading>
           <Small>
-            {company.category} · {company.parent} · {company.domain}
+            {company.category} · {company.isDemo ? `${company.parent} · ` : ''}
+            {company.domain}
           </Small>
         </View>
       </View>
+      {mode === 'personal' && <OwnershipLine company={company} />}
       <Card>
         <Badge demo={company.isDemo}>
           {company.isDemo ? 'Demo — fictional data' : 'Added by you'}
@@ -71,7 +78,9 @@ export default function CompanyDetail() {
           {company.isDemo
             ? 'A labeled sample observation includes this company in the fictional workspace.'
             : candidate
-              ? `You confirmed a sender-domain suggestion. A trace in ${candidate.origin ? 'your Gmail read' : 'your file'} does not verify an account or current data holding.`
+              ? candidate.origin?.kind === 'PASSWORD_MANAGER'
+                ? 'You confirmed a site from a saved-login file. The credential can be stale or belong to someone else; current ownership and holdings are not verified.'
+                : `You confirmed a sender-domain suggestion. A trace in ${candidate.origin ? 'your Gmail read' : 'your file'} does not verify an account or current data holding.`
               : 'You selected this company. No account or personal data holding was verified.'}
         </Body>
         <Button
@@ -96,8 +105,8 @@ export default function CompanyDetail() {
         <Card>
           <Heading>Discovered domain · not reviewed</Heading>
           <Small>
-            This sender domain is separate from our bundled catalog. Its ownership and policies have
-            not been reviewed. Choosing a category is your own label.
+            This domain is separate from our bundled catalog. Its ownership and policies have not
+            been reviewed. Choosing a category is your own label.
           </Small>
           <Filters
             label="Your category"
@@ -121,7 +130,7 @@ export default function CompanyDetail() {
             <Badge>Unknown</Badge>
             <Body>
               Policy information not yet reviewed. No privacy facts or external control links have
-              been inferred from this sender domain.
+              been inferred from this domain.
             </Body>
           </Card>
         )}
@@ -176,6 +185,7 @@ export default function CompanyDetail() {
           );
         })}
       </View>
+      {mode === 'personal' && <WebsiteTrackers domain={company.domain} />}
       <Card>
         <Heading>What this does not prove</Heading>
         <Body muted>
@@ -230,9 +240,18 @@ export default function CompanyDetail() {
           <Body>
             This stops showing {company.name} and removes its local action progress and attached
             import metadata. It does not delete data held by the company or resolve exposure
-            evidence.
+            evidence. Imported domains stay hidden on later imports while this removal decision is
+            retained. You can make one eligible again from Previously removed domains on the import
+            screen.
           </Body>
+          {removalBlocked && (
+            <Body>
+              The import decision limit is full. Reconsider a previously removed domain on the
+              import screen to make room for another removal.
+            </Body>
+          )}
           <Button
+            disabled={removalBlocked}
             label="Remove company"
             variant="danger"
             onPress={() => {

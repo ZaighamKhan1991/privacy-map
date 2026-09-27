@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ActionStatus, ActionStatusSchema, Dataset, Mode, Workspace } from './models';
+import { ActionStatus, ActionStatusSchema, Dataset, Mode, ModeSchema, Workspace } from './models';
 import { catalog } from '../data/catalog';
 import { demo } from '../data/demo';
 import {
@@ -12,6 +12,14 @@ import {
 } from '../import/models';
 import { allCompanies, candidateCompanyId, PersonalWorkspaceSchema } from '../import/workspace';
 import { workspaceActions } from './requests';
+import { recordCheck } from './checks';
+import {
+  AuditKindSchema,
+  AuditReportSchema,
+  AuditReportsSchema,
+  AuditReport,
+  AuditKind,
+} from './self-audit';
 
 export type AppState = { mode: Mode | null; personal: Workspace; demo: Workspace };
 export const emptyWorkspace = (): Workspace => ({ companyIds: [], progress: {} });
@@ -27,19 +35,79 @@ export type Event =
   | { type: 'ACTION'; mode: Mode; actionId: string; status: ActionStatus }
   | { type: 'RESTORE'; workspace: Workspace }
   | { type: 'ADOPT'; workspace: Workspace }
+  | { type: 'BREACH_CHECK_RUN'; date: string }
+  | { type: 'AUDIT_REPORT'; report: AuditReport }
+  | { type: 'AUDIT_REMOVE'; kind: AuditKind }
   | { type: 'IMPORT_RESULT'; mode: Mode; result: ImportResult }
-  | { type: 'IMPORT_CONFIRM' | 'IMPORT_REJECT'; mode: Mode; domain: string }
+  | { type: 'IMPORT_CONFIRM' | 'IMPORT_REJECT' | 'IMPORT_RECONSIDER'; mode: Mode; domain: string }
   | { type: 'IMPORT_CONFIRM_BATCH'; mode: Mode; candidates: ImportResult['candidates'] }
   | { type: 'IMPORT_FORGET'; mode: Mode }
   | { type: 'IMPORT_CATEGORY'; mode: Mode; companyId: string; category: string }
   | { type: 'RESET_DEMO' }
   | { type: 'CLEAR' };
 export function workspaceReducer(state: AppState, event: Event): AppState {
+  try {
+    if ('mode' in event && !ModeSchema.safeParse(event.mode).success) return state;
+    const next = reduceWorkspaceEvent(state, event);
+    if (next === state) return state;
+    if (
+      next.personal !== state.personal &&
+      !PersonalWorkspaceSchema.safeParse(next.personal).success
+    )
+      return state;
+    return next;
+  } catch {
+    // A malformed event or rejected calculation cannot discard the previous valid session.
+    return state;
+  }
+}
+function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
   if (event.type === 'CLEAR') return initialState();
   if (event.type === 'MODE') return { ...state, mode: event.mode };
   if (event.type === 'RESET_DEMO') return { ...state, demo: initialState().demo };
   if (event.type === 'RESTORE') return { ...state, mode: 'personal', personal: event.workspace };
   if (event.type === 'ADOPT') return { ...state, personal: event.workspace };
+  if (event.type === 'AUDIT_REPORT') {
+    const result = AuditReportSchema.safeParse(event.report);
+    if (state.mode === 'demo' || !result.success) return state;
+    return {
+      ...state,
+      personal: {
+        ...state.personal,
+        auditReports: AuditReportsSchema.parse([
+          ...(state.personal.auditReports ?? []).filter((r) => r.kind !== result.data.kind),
+          result.data,
+        ]),
+      },
+    };
+  }
+  if (event.type === 'AUDIT_REMOVE') {
+    if (state.mode === 'demo' || !AuditKindSchema.safeParse(event.kind).success) return state;
+    return {
+      ...state,
+      personal: {
+        ...state.personal,
+        auditReports: (state.personal.auditReports ?? []).filter((r) => r.kind !== event.kind),
+      },
+    };
+  }
+  if (event.type === 'BREACH_CHECK_RUN') {
+    if (
+      state.mode === 'demo' ||
+      !state.personal.companyIds.length ||
+      !z.iso.date().safeParse(event.date).success
+    )
+      return state;
+    const previous = state.personal.checks?.find((c) => c.id === 'BREACH_CATALOG');
+    if (previous?.runAt === event.date) return state;
+    return {
+      ...state,
+      personal: {
+        ...state.personal,
+        checks: recordCheck(state.personal.checks, 'BREACH_CATALOG', event.date),
+      },
+    };
+  }
   if (event.type.startsWith('IMPORT_')) {
     if (!('mode' in event) || event.mode !== 'personal' || state.mode === 'demo') return state;
     const workspace = state.personal;
@@ -54,6 +122,15 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
       ]);
       next = {
         ...workspace,
+        checks: recordCheck(
+          workspace.checks,
+          result.data.summary.origin?.kind === 'PASSWORD_MANAGER'
+            ? 'PASSWORD_MANAGER'
+            : result.data.summary.origin
+              ? 'GMAIL_READ'
+              : 'FILE_IMPORT',
+          result.data.summary.importedAt,
+        ),
         imports: {
           ...imports,
           summary: result.data.summary,
@@ -108,6 +185,22 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
           pending: [...pendingByDomain.values()],
         },
       };
+    } else if (event.type === 'IMPORT_RECONSIDER') {
+      if (!imports.rejectedDomains.includes(event.domain)) return state;
+      next = {
+        ...workspace,
+        imports: {
+          ...imports,
+          rejectedDomains: imports.rejectedDomains.filter((domain) => domain !== event.domain),
+          ...(imports.newSourceRejectedDomains
+            ? {
+                newSourceRejectedDomains: imports.newSourceRejectedDomains.filter(
+                  (domain) => domain !== event.domain,
+                ),
+              }
+            : {}),
+        },
+      };
     } else if (event.type === 'IMPORT_FORGET') {
       next = { ...workspace, imports: { ...imports, pending: [], summary: null } };
     } else if (event.type === 'IMPORT_CATEGORY') {
@@ -133,6 +226,14 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
             ...imports,
             pending,
             rejectedDomains: [...imports.rejectedDomains, candidate.domain],
+            ...(candidate.origin?.kind === 'PASSWORD_MANAGER'
+              ? {
+                  newSourceRejectedDomains: [
+                    ...(imports.newSourceRejectedDomains ?? []),
+                    candidate.domain,
+                  ],
+                }
+              : {}),
           },
         };
       } else {
@@ -187,6 +288,10 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
     };
   }
   if (event.type === 'REMOVE') {
+    const imports = state.personal.imports;
+    const candidate = imports?.confirmed[event.companyId];
+    // Keep removal and its rejection atomic without exceeding the existing schema cap.
+    if (candidate && imports!.rejectedDomains.length >= MAX_DOMAINS) return state;
     const progress = { ...state.personal.progress };
     for (const action of workspaceActions(allCompanies(state.personal, catalog), catalog).filter(
       (a) => a.companyId === event.companyId,
@@ -202,6 +307,22 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
           ? {
               imports: {
                 ...state.personal.imports,
+                ...(candidate
+                  ? {
+                      rejectedDomains: [
+                        ...state.personal.imports.rejectedDomains,
+                        candidate.domain,
+                      ],
+                      ...(candidate.origin?.kind === 'PASSWORD_MANAGER'
+                        ? {
+                            newSourceRejectedDomains: [
+                              ...(state.personal.imports.newSourceRejectedDomains ?? []),
+                              candidate.domain,
+                            ],
+                          }
+                        : {}),
+                    }
+                  : {}),
                 discovered: state.personal.imports.discovered.filter(
                   (c) => c.id !== event.companyId,
                 ),

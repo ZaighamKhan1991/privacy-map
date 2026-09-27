@@ -18,7 +18,7 @@ it('renders one named inference-table caption with independent confidence and ba
     <HoldingsCard
       candidate={{
         ...resultFor().candidates[0]!,
-        signals: canonicalSignals([...SignalSchema.options]),
+        signals: canonicalSignals([...SignalSchema.exclude(['CREDENTIAL_SAVED']).options]),
       }}
     />,
   );

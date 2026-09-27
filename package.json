@@ -9,7 +9,7 @@
   "scripts": {
     "start": "EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 expo start",
     "web": "EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 expo start --web --host localhost",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p tsconfig.tests.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "npm run build:web && playwright test",
@@ -17,13 +17,14 @@
     "preview": "node scripts/serve.mjs",
     "breaches:refresh": "node --experimental-strip-types scripts/refresh-breaches.mjs",
     "format": "prettier --write \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx,css}\" \"lib/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"docs/*.md\" \"*.{json,js,ts,mts,md}\"",
-    "icon": "node scripts/render-icon.mjs"
+    "icon": "node scripts/render-icon.mjs",
+    "trackers:refresh": "node --experimental-strip-types scripts/refresh-trackers.mjs"
   },
   "dependencies": {
-    "expo": "~57.0.22",
-    "expo-constants": "~57.0.18",
+    "expo": "~57.0.24",
+    "expo-constants": "~57.0.19",
     "expo-linking": "~57.0.10",
-    "expo-router": "~57.0.21",
+    "expo-router": "~57.0.22",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",

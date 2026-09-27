@@ -109,7 +109,7 @@ test('complete demo and personal journey without a backend or hidden requests', 
     page.getByRole('heading', { name: 'AI exposure has not been checked' }),
   ).toBeVisible();
   await nav(page, 'Map');
-  await page.getByRole('button', { name: 'Add or remove companies', exact: true }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company', exact: true }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();
   await page.getByRole('button', { name: 'Add Proton Mail', exact: true }).click();
   await expect(page.getByRole('heading', { name: '2 selected', exact: true })).toBeVisible();
@@ -150,7 +150,7 @@ test('complete demo and personal journey without a backend or hidden requests', 
   expect(await page.evaluate(() => localStorage.getItem('privacy-map:personal:v2'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('unrelated-test'))).toBe('preserved');
   await page.reload();
-  await page.getByRole('button', { name: 'Add my companies', exact: true }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company', exact: true }).click();
   await expect(page.getByRole('heading', { name: '0 selected', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
   expect(externalRequests).toEqual([]);
@@ -181,7 +181,7 @@ test('keyboard, empty and unknown-source states, long labels, and storage failur
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Switch to personal' }).click();
   await nav(page, 'Map');
-  await page.getByRole('button', { name: 'Add or remove companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Outlook', exact: true }).click();
   await page.getByRole('button', { name: 'View my map' }).click();
   await page.getByRole('button', { name: 'Open Outlook', exact: true }).click();
@@ -215,7 +215,7 @@ test('official links use their reviewed destinations and opening does not comple
     }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add my companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();
   await page.getByRole('button', { name: 'View my map' }).click();
   await page.getByRole('button', { name: 'Open Gmail', exact: true }).click();
@@ -244,7 +244,7 @@ test('official links use their reviewed destinations and opening does not comple
 
 test('browser back into setup in demo cannot edit the personal workspace', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add my companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();
   await page.getByRole('button', { name: 'Add Spotify', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -265,7 +265,7 @@ test('controls announce active states and sparse maps have visible relationships
   page,
 }, info) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add my companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await expect(page.getByRole('button', { name: 'View my map' })).toBeDisabled();
   const search = page.getByRole('textbox', { name: 'Search companies' });
   const labelId = await search.getAttribute('aria-labelledby');
@@ -303,7 +303,7 @@ test('controls announce active states and sparse maps have visible relationships
     await page
       .getByTestId('graph-canvas')
       .screenshot({ path: info.outputPath(`personal-${index + 1}.png`) });
-    if (index < 2) await page.getByRole('button', { name: 'Add or remove companies' }).click();
+    if (index < 2) await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   }
   await page.getByRole('button', { name: 'Email', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Email', exact: true })).toHaveAttribute(
@@ -327,7 +327,7 @@ test('saved tabs synchronize selections and cannot resurrect cleared storage', a
   context,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add my companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Remember on this device', exact: true }).click();
@@ -336,7 +336,7 @@ test('saved tabs synchronize selections and cannot resurrect cleared storage', a
   await expect(second.getByText('Remembering personal workspace', { exact: true })).toBeVisible();
   await second.getByRole('button', { name: 'Switch to demo', exact: true }).click();
   await nav(page, 'Map');
-  await page.getByRole('button', { name: 'Add or remove companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Spotify', exact: true }).click();
   await expect(second.getByRole('alert')).toContainText('updated from another tab');
   await sampleLabel(second);
@@ -348,7 +348,7 @@ test('saved tabs synchronize selections and cannot resurrect cleared storage', a
   await page.getByRole('button', { name: 'Clear all app data', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm clear all app data' }).click();
   await expect(second.getByRole('alert')).toContainText('removed in another tab');
-  await second.getByRole('button', { name: 'Add or remove companies' }).click();
+  await second.getByRole('button', { name: 'Add a reviewed company' }).click();
   await second.getByRole('button', { name: 'Add Proton Mail', exact: true }).click();
   expect(await second.evaluate(() => localStorage.getItem('privacy-map:personal:v2'))).toBeNull();
   await second.reload();
@@ -360,7 +360,7 @@ test('a suppressed external navigation records a request, never a verified openi
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add my companies' }).click();
+  await page.getByRole('button', { name: 'Add a reviewed company' }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();
   await page.getByRole('button', { name: 'View my map' }).click();
   await page.getByRole('button', { name: 'Open Gmail', exact: true }).click();
