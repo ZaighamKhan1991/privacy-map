@@ -65,7 +65,7 @@ export async function fakeMail(page: Page, status = 200) {
               name: 'From',
               value: `PRIVATE_ADDRESS@${id === 'msgOne' ? 'acme.test' : 'spotify.com'}`,
             },
-            { name: 'Subject', value: 'Password reset PRIVATE_SUBJECT' },
+            { name: 'Subject', value: '[PRIVATE_SUBJECT] Password reset' },
           ],
         },
       },

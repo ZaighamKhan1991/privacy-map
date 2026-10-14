@@ -206,6 +206,7 @@ export async function readGmail(
               const previous = candidates.get(base);
               candidates.set(base, {
                 domain: base,
+                classifierVersion: 2,
                 signal:
                   previous && signalRank[previous.signal] <= signalRank[signal]
                     ? previous.signal

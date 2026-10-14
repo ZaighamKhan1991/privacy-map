@@ -1,6 +1,6 @@
 # Privacy Map · v0.4.1 with Sprint 3 and tracker updates
 
-A small Expo Web app for discovering companies from mail, estimating what they may hold, comparing company domains with public breach history, and preparing data-access or deletion requests. Estimates, public policies, and mail evidence remain distinct. Includes a clearly labeled fictional demo. It is **not a production privacy scanner**.
+A small Expo Web app that shows what dated public records say about companies you select or discover from mail: reported company breaches, selected reviewed policy facts, and the unknowns. Mail is a trace of contact, not a verified account. Supporting mail-based estimates and data-request templates stay distinct from public facts. Includes a clearly labelled fictional demo; personal privacy is never scored.
 
 ## Run on your Mac
 
@@ -15,7 +15,7 @@ npm run web
 
 Expo prints a localhost URL, normally [http://localhost:8081](http://localhost:8081), and opens your browser. If it does not open automatically, copy the printed address into your browser. Press **Control+C** in Terminal to stop the server.
 
-All project files are directly in this repository. Do not create another `privacy-map` folder inside it. File import and the demo need no environment file, account, API key, Docker, Xcode, or Supabase. Optional Gmail reading needs a public Google OAuth client ID and Google consent; the client ID can be supplied on its setup screen or through the example environment configuration. Package installation needs internet. The app uses bundled assets; choosing Connect Gmail also contacts Google.
+All project files are directly in this repository. Do not create another `privacy-map` folder inside it. File import and the demo need no environment file, account, API key, Docker, Xcode, or Supabase. Optional Gmail reading, behind **Advanced** on Import, needs a public Google OAuth client ID and Google consent; the client ID can be supplied on its setup screen or through the example environment configuration. Package installation needs internet. The app uses bundled assets; choosing Connect Gmail also contacts Google.
 
 ## What works
 
@@ -30,7 +30,7 @@ All project files are directly in this repository. Do not create another `privac
 
 The Sprints 3–5 brief is partially complete: Sprint 3 and the public tracker snapshot are implemented. Personal scoring awaits the missing v0.2 brief §§5–6; the Gmail retry fix needs the real failing 403 reason; Takeout needs an inspected real export layout. Sprint 5 response readers and recipient edges depend on Takeout and have not started. Live Gmail 1,000-message verification remains outstanding. See [implementation status](docs/SPRINT_3_5.md).
 
-- **Mail-file precision and access:** marketing subjects fall back to email-only clues; shaped transaction/shipping phrases are required for stronger inferences. The picker accepts extensionless Thunderbird files and the message file inside Apple Mail exports through bounded content checks. See [mail-file and IMAP guidance](docs/IMPORT.md).
+- **Mail-file classification and access:** supported event clauses require a closed remainder grammar and compatible sibling clauses; list-mail markers always yield email-only clues. This is a conservative English heuristic, not a guarantee that all marketing is recognised or every real event is found. The independent synthetic corpus exposed substantial recall losses; see [classifier measurements](docs/CLASSIFIER_V2.md). The picker accepts extensionless Thunderbird files and the message file inside Apple Mail exports through bounded content checks. See [mail-file and IMAP guidance](docs/IMPORT.md).
 - **Possible holdings from mail patterns:** compact, accessible tables with a confidence word and basis per row, plus one visible inference/not-verified caption. Mobile tables combine confidence into the first cell; no horizontal page scrolling. Signal unions preserve multiple clues per sender. See [holdings rules](docs/HOLDINGS.md).
 - **Public company breach history:** local exact-domain comparison against 966 retained HIBP reports retrieved 2026-09-09, including explicit no-match results. It never checks your email address or establishes your inclusion. See [breach source and limits](docs/BREACHES.md).
 - **Request your data / Request deletion:** generated placeholder templates for every personal company, with copy and email-draft controls. Suggested privacy contacts are unverified; nothing is sent by Privacy Map. See [requests](docs/REQUESTS.md).
@@ -133,3 +133,9 @@ There is no backend, no Supabase package, and no empty database scaffold. Explic
 - **External control asks for login:** the provider owns that page. Privacy Map never sees those credentials or verifies the resulting setting.
 
 Read [HOLDINGS](docs/HOLDINGS.md), [BREACHES](docs/BREACHES.md), [REQUESTS](docs/REQUESTS.md), [SCORING](docs/SCORING.md), [SOURCES](docs/SOURCES.md), [SECURITY](SECURITY.md), and [NEXT_STEPS](docs/NEXT_STEPS.md) for the boundaries. Personal scores remain unassessed; the older proposed Part B score is deferred. Gmail reading requires permission and app-owner setup. Company breach comparison is local; external personal-exposure scanning is not included.
+
+The public-record Overview now leads with dated company incidents and selected reviewed policy coverage, with **Ask companies what they hold** as its next step. Sender concentration remains supporting information in import review, not a complete authenticated inbox measure. Earlier mail classifications keep their stored signal and dates but no longer produce billing or postal-address estimates. **Re-import to refresh** uses explicit review and retains selections and task progress. No classifier score is presented as population accuracy.
+
+## Front-page update
+
+The personal Overview puts incident dates, reported data classes and verified/unverified labels up front, with one inclusion disclaimer per report and shared source attribution. Reports paginate to preserve a 435-word budget. Six more catalog services have narrowly sourced policy facts. The map keeps large groups in Map view, ownership moves to company details, and the full 13-check registry stays on Checks. File review can sort by envelope month; those ranges exist only in session memory and never affect inference or enter saved records. The accepted conservative classifier is unchanged. See [source review](docs/SOURCES.md) and [QA](docs/QA.md).

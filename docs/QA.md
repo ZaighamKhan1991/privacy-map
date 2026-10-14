@@ -1,5 +1,48 @@
 # Verification history
 
+## Classifier v2, preserved review choices and versioned evidence — 2026-09-27
+
+The local changes implement the prune-list fix, anchored clause grammar, versioned inference projection, explicit refresh, six review/copy fixes and the sender-first overview. **The owner explicitly chose to keep the conservative rewrite** after the blind recall regression and incomplete independent coverage were reported. The requested blind sole-cause positive for every event row remains unmet; acceptance does not change that result. The code is reviewable locally; it has not been committed, pushed or deployed. The pre-existing layout edit was preserved.
+
+### The result that must not be hidden
+
+The 2026-09-20 fix was real on its reported marketing cases; this is a second iteration with a stricter test method. A separate fresh authoring session received only HOLDINGS class definitions and holdings copy, never the classifier patterns or older fixtures. It froze 82 synthetic subjects (56 positives / 26 negatives), with SHA-256 hashes and introduction measurements. On that set, the shipped classifier recognised **9/56 positives (16.1%)**, while this grammar recognises **3/56 (5.4%)**. False positives among the 26 negative subjects fell **2 → 0**. After these results were reported, the owner instructed “keep the conservative rewrite”; patterns were not widened to fit held-out misses.
+
+The brief's **69% (29/42)** pre-addition result is an external corpus result from subjects not provided here; **86%** was in-sample for the extra rows. Neither is our measured accuracy or a population floor. Full per-signal precision/recall before and after, all 53 blind misses with traces, provenance, and residual limitations are in [CLASSIFIER_V2](CLASSIFIER_V2.md). No mailbox data was used. Making tuning loud does not make it impossible: easy held-out examples can still be authored; generated families and tier constraints reduce, but do not eliminate, that risk.
+
+### Regressions and scope decisions
+
+- The selection regression failed before the fix (`aria-pressed=true` after an untick and per-row Add), then passed. A reducer counter lives only in AppState, outside saved workspace data. New reads and Forget reset defaults; per-row Add/Reject, partial batches and cross-tab pruning preserve unticks. Two same-day reads are distinguishable. The selection-only patch was captured separately in `/private/tmp/privacy-map-classifier-v2-selection.patch`; no commit was made.
+- The A–E ledger is append-only and hash-checked. Generated-prefix tests found one extra hole in the supplied brand-prefix stop list: `Rethinking FableNest: password reset instructions`. Adding Rethinking to that closed list preceded blind measurement. No exception restores signals after a list-mail marker.
+- Negative tiers: **23 / 21 / 87** for tiers 0 / 1 / 2; **80** tier-2 negatives contain neither PROMO nor list-mail markers. **19,314 generated matrix cases** and **1,665 in-clause remainder cases** passed with zero failures. Negative outcomes are asserted through inferHoldings as EMAIL/LIKELY only. Metamorphic rules are scoped to non-event prose; colon and dash deliberately differ for identifiers/brands. Every event row has three authored variants and sole-cause coverage; those authored checks are not blind recall evidence.
+- The user-authorized implementation brief explicitly specifies both behavior decisions: **FN105 changes TRANSACTION → BULK**, and **Here is your receipt stays TRANSACTION via T9**. Both are tested and documented in AGENTS.md. This records the requested behavior, not a separate sign-off that never occurred.
+- Missing classifierVersion normalizes to 1 without changing signals, source/count/read date, domain, confirmation, rejection ledgers or task progress. Presentation passes filtered inputs to the unchanged holdings mapping, also covering map groups and line weights. Old billing/postal signals cannot mint those estimates. Explicit re-import confirmation refreshes evidence without removing the company or its tasks. Keeping old evidence adds no rejection. Mixed stale/over-cap batches still fail atomically; a refresh alone is allowed at capacity.
+- The overview leads with retained sender breadth, message concentration, exact public-catalog links and **Ask companies what they hold**. Counts explain their retained-read denominator and exclude password rows. Policies, excerpts/dates, official actions and dated breach history remain separate from personal inference. Holding-count overlap is disclosed, singular “lacks” is correct, setup points to Suggest again, and BULK evidence no longer claims a matched subject event.
+- The existing empty tracked `tests/zz-probe2.test.ts` caused a no-suite failure and was removed. Parser/browser fixtures containing bare stems or trailing synthetic prose were changed to explicit events or bracketed sentinels where the test concerns parsing, persistence or geometry. Bare stems remain negative tests. The first browser run was **153/156**: all three failures were one graph fixture's bare Your invoice; changing that fixture to Your invoice is ready preserved the stricter classifier.
+
+### Executed checks
+
+| Check                                       | Result                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| TypeScript (app, browser tests, unit tests) | Passed                                                              |
+| ESLint                                      | Passed, no warnings                                                 |
+| Vitest                                      | **262 passed / 25 files**                                           |
+| Chrome production-build journeys            | **156 passed** (52 at each 1440×1000, 390×844, 320×780)             |
+| Expo dependency check                       | Passed, supported versions aligned                                  |
+| Expo Doctor                                 | **21/21 passed**                                                    |
+| Web production export                       | Passed as part of the final browser run                             |
+| npm audit --omit=dev                        | **13 moderate; 0 high/critical**, unresolved; expected nonzero exit |
+| Provenance commit-history check             | Passed locally against current complete history; hosted CI not run  |
+| npm run format / git diff --check           | Completed / clean                                                   |
+
+Expo's online checks found new supported patches: expo ~57.0.25, expo-linking ~57.0.11, expo-router ~57.0.23. These existing dependencies were aligned through expo install, preserving the lockfile; no runtime dependency was added. An npm-cache permissions failure was resolved using a temporary task-specific cache, without changing the user's existing cache.
+
+In the captured classifier gate run, 20,000 classifications took **38.7 ms**; a 16 KiB digit-run input took **0.0145 ms median**. These are host timing measurements, not throughput guarantees. Screenshots for Import and Overview were generated and visually inspected at all three widths, with no horizontal overflow. Narrow action controls wrap; the primary request action was moved immediately after sender breadth so it is visible earlier. Screenshots are under ignored `test-results/classifier-v2-pruning-pres-9d01e-o-public-facts-and-requests-{desktop,mobile,narrow}/`.
+
+No Signal enum, signalStrength, signalRank, holdings mapping, public dataset or demo score change was made. Demo sample-1.0 remains 48 / 78 with 6-of-8 / 4-of-5 coverage; personal score remains null. The new browser flows assert local-only requests, exact catalog policy presentation, preserved unticks, and old-record refresh without lost decisions. Existing provider tests retain schema/quota failure guards that preserve mounted state and disk copies while saving pauses.
+
+Native devices, real-device touch, VoiceOver/TalkBack, Safari, Firefox, live Google OAuth and non-English mail remain unverified. No real inbox, browser cookies or ad profile was accessed. The independent recall regression and missing blind per-row coverage remain documented limitations of the accepted rewrite; passing engineering checks does not establish population accuracy or complete the missing independent coverage.
+
 ## Precision, mail-file access and recovery — 2026-09-20
 
 All five items in the precision brief are implemented together. The actual starting point was **200 unit tests / 20 files and 138 Chrome cases**, following the import-flow work, not the brief’s older 183/126 baseline. Existing REMOVE already recorded rejections and was not duplicated. Work remains uncommitted; the brief’s final no-commit condition and repository convention take precedence over its request for separate commits.
@@ -341,3 +384,40 @@ All 20 brief items and implementation judgments are recorded in [REMEDIATION.md]
 ## Not verified
 
 Native iOS/Android rendering, touch gestures on real devices, native storage, VoiceOver/TalkBack, Safari, Firefox, and actual signed-in provider controls. Chrome viewport emulation is not a native-device test. There is no deployment or real exposure scanner to test. The v0.2 results above supersede this historical baseline for local-file processing; future account integrations still require the separate work in `NEXT_STEPS.md`.
+
+## Front-page public record update · 2026-09-27
+
+The brief described an older 237-test/150-browser-case baseline. The accepted conservative classifier had already raised that to **262 tests / 25 files and 156 Chrome cases**. This work preserves that classifier, its held-out corpus, the pure holdings rules, the storage adapter and the user's existing layout edit byte for byte. No new dependency, runtime data source, saved candidate/workspace schema or consent version was introduced.
+
+### Reproducible before/after measurements
+
+`e2e/front-page.spec.ts` uses a **synthetic 52-company workspace: 46 BULK, 6 stronger, 2 catalog matches**. It is not the four-company fixture or the fictional demo and contains no real mailbox/account. Public real domains serve only as exact-match inputs to the bundled snapshot; the remaining 42 are invented `.example` senders. In this particular fixture, eight companies match nine reports (eight verified, one unverified), dated 2008–2021. The brief's illustrative nine-company/eleven-report total was not copied into the app or fixture assertions. Source review raises the two selected catalog companies with reviewed facts from one to two; catalog-wide reach rises from one to seven mail-reachable services, including Spotify.
+
+Words count the entire rendered body, including navigation and captions, at the same viewport and session-only settings. The bound remains **strictly less than 435**, and every report page is checked.
+
+| Fixture        | Width | Before | After, first report page |
+| -------------- | ----- | ------ | ------------------------ |
+| 52 companies   | 1440  | 339    | 295                      |
+| 52 companies   | 390   | 340    | 297                      |
+| 52 companies   | 320   | 340    | 297                      |
+| Four companies | 1440  | 350    | 175                      |
+| Four companies | 390   | 351    | 175                      |
+| Four companies | 320   | 351    | 175                      |
+
+The front page removed sender concentration, transaction-pattern counts, overlapping inferred-holding totals/table, repeated caveat paragraphs, per-catalog-company navigation buttons, the check ratio and the empty personal AI link. It replaces those with contact framing, explicit company incidents, reviewed-policy gaps and request status. The main table pages three incidents at a time; no disclaimer is shortened or shared across incidents. “Done by you” replaces the brief's proposed “have been asked,” which the app cannot verify. Inferences remain on company/import/map detail. Trackers stay per company with an explicit sample count or no-match button, never a headline ranking.
+
+### Boundary and layout checks
+
+- Unit checks render verified/unverified text, all four desktop columns (two merged mobile columns), per-incident disclaimer counts, exactly one source/retrieval attribution, visible framing above the table, and `identityMatched: false`. Counts and singular/plural wording are covered at 0, 1 and many, excluding unselected reports and unrelated tasks. All six newly reviewed facts have official URLs, excerpts, fixed dates, applicability and limitations; old dates and task IDs remain intact.
+- File parsing checks split chunks, unordered dates, per-domain min/max, excluded senders, non-English BULK, date order across strengths, missing dates last, malformed sidecars, stale batch rejection, state pruning and **absence of dates from saved JSON both before and after confirmation**. Gmail rejects envelope-month metadata. Browser tests also reload saved non-English results and find no ranges. The accepted classifier tests still include conservative held-out limitations; this task does not retune recall.
+- The 52-company browser test checks every incident page, word budget, semantic table headers, visible framing, no horizontal overflow, controls at least 44×44, no unexpected network requests, Advanced Gmail, and ten-node pagination of the 46-company group while Map view remains selected. Existing Gmail/mock navigation and 13-check registry tests remain active.
+- A separately rendered **12-row incident table** from the production component was opened in Chrome at **320×780**: document width and scroll width both 320px, 12 body rows, two columns, visible caption, and zero controls below 44×44. This isolates the full-table wrapping requirement from Overview pagination; the screenshot is `/private/tmp/privacy-map-12-incidents-320.png`.
+- Demo `sample-1.0` remains 48 / 78 with coverage 6-of-8 and 4-of-5. Personal scores remain null. Native-device behavior has not been verified.
+
+### Artifacts and verification
+
+Before/after 52-company screenshots and word-count logs are in `/private/tmp/privacy-map-front-page-{before,after}-{overview,import}-{1440,390,320}.png` and corresponding `*-before.log` / `*-after.log`. The full suite captures the three viewports in ignored `test-results/`. A final six-case screenshot rerun, also passing, preserves that report and writes `front-page-overview-52.png`, `front-page-incidents-52.png` (incident detail), `front-page-import-52.png` (sort/selection controls) and `front-page-import-row-52.png` (envelope date visible) under `/private/tmp/privacy-map-front-page-visuals/`. Only synthetic contact history was used.
+
+Final verification: **276 unit tests / 27 files**, **162 Chrome cases** (54 each at 1440×1000, 390×844 and 320×780), all three typecheck configurations, lint, web build, Expo compatibility check and **Expo Doctor 21/21** pass. `npm audit --omit=dev` reports the unchanged **13 moderate / 0 high / 0 critical** dependency advisories. `npm run format` and `git diff --check` pass. Nothing was committed, pushed or deployed.
+
+The 52-company report pages measure **295 / 280 / 284** words on desktop and **297 / 282 / 286** on both mobile widths; all are below 435. Four-company company-detail counts remain below their unchanged 561-word budget (527 desktop, 529 mobile). Initial browser failures were stale assertions for removed Overview text/check links and an incorrect expected count for this new synthetic fixture; they were corrected to assert the new locations and the actual snapshot. One transient Chrome navigation timeout passed on targeted rerun and in the full final suite. Screenshots were visually inspected at all three widths.

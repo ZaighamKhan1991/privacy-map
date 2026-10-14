@@ -123,7 +123,7 @@ it('only affirmed import IDs produce Added by you evidence in graph relationship
 });
 
 it.each([0, 1, 3])(
-  'summarizes %i companies in each holding class with correct plurals',
+  'keeps inferred holdings off the overview for %i companies in each holding class',
   (count) => {
     const candidates = (
       ['SHIPPING', 'TRANSACTION', 'ACCOUNT_RECOVERY', 'BULK'] as Signal[]
@@ -140,18 +140,13 @@ it.each([0, 1, 3])(
     });
     showState(state);
     render(<FootprintSummary wide />);
-    const noun = count === 1 ? 'company' : 'companies';
     expect(
-      screen.getByText(
-        `What your records suggest: ${['a postal address', 'billing details', 'account details', 'an email address only'].map((label) => `${count} ${noun} may hold ${label}`).join(' · ')}.`,
-      ),
+      screen.getByText(`${count * 4} are here from confirmed mail records; 0 lack mail evidence.`),
     ).toBeTruthy();
-    if (count)
-      expect(
-        screen.getByRole('table', {
-          name: 'Inference from your mail — not company statements, and not verified.',
-        }),
-      ).toBeTruthy();
+    expect(
+      screen.getByText(`${count * 4} lack reviewed policy information.`, { exact: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /Inference/ })).toBeNull();
   },
 );
 
@@ -176,10 +171,10 @@ it('summarizes a saved login as account details without inventing an email holdi
     }),
   );
   render(<FootprintSummary wide={false} />);
-  expect(screen.getByText(/What your records suggest:/).textContent).toContain(
-    '1 company may hold account details · 0 companies may hold an email address only',
-  );
-  expect(screen.getByRole('table', { name: /Inference from your imported records/ })).toBeTruthy();
+  expect(
+    screen.getByText('0 are here from confirmed mail records; 1 lacks mail evidence.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('table', { name: /Inference/ })).toBeNull();
 });
 
 it.each(['ios', 'android'] as const)(

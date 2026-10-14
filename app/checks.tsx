@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useWorkspace } from '../lib/workspace-context';
 import { workspaceChecks } from '../lib/domain/checks';
 import { Body, Button, Card, Heading, Small, styles } from '../components/ui';
+import CheckSummary from '../components/CheckSummary';
 
 export default function Checks() {
   const { mode, workspace } = useWorkspace();
@@ -18,8 +19,9 @@ export default function Checks() {
       <Body>
         {mode === 'demo'
           ? 'Switch to personal mode to use your own sources. Demo checks stay fictional.'
-          : `${checks.filter((c) => c.state === 'RUN').length} of 13 checks run. Results describe only the source and scope inspected.`}
+          : 'Results describe only the source and scope inspected.'}
       </Body>
+      {mode === 'personal' && !kind && <CheckSummary />}
       {kind && <Button label="Show all checks" onPress={() => router.replace('/checks')} />}
       {!shown.length && <Body>That check is not in this registry.</Body>}
       {shown.map((check) => (

@@ -5,7 +5,7 @@ import { INFERENCE_CAPTION } from '../lib/presentation/holdings';
 import { BREACH_DISCLAIMER } from '../lib/domain/breaches';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const message = (domain: string, subject: string) =>
-  `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: PRIVATE_SENDER@${domain}\nSubject: ${subject} PRIVATE_SUBJECT\n\nPRIVATE_BODY\n`;
+  `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: PRIVATE_SENDER@${domain}\nSubject: [PRIVATE_SUBJECT] ${subject}\n\nPRIVATE_BODY\n`;
 const pick = (page: Page, text: string) =>
   page.getByLabel('Choose your mail file (MBOX, with or without an extension)').setInputFiles({
     name: 'PRIVATE_FILENAME.mbox',
@@ -56,7 +56,7 @@ test('inferences, exact bulk review, company breach history and requests work of
   await pick(
     page,
     message('acme.example', 'Your order has shipped') +
-      message('acme.example', 'Your receipt') +
+      message('acme.example', 'Your receipt #AX382') +
       message('adobe.com', 'Password reset') +
       message('newsletter.example', 'Hello'),
   );
@@ -118,14 +118,13 @@ test('inferences, exact bulk review, company breach history and requests work of
   await expect(task).toContainText('Opening requested — not verified');
   await expect(task).not.toContainText('Marked done by you');
   await button(page, 'Overview').click();
-  await expect(page.getByRole('heading', { name: 'What remains unknown' })).toBeVisible();
-  await expect(page.getByText('2 confirmed mail companies', { exact: true })).toBeVisible();
-  await button(
-    page,
-    'Prepare data requests for 1 company with breach reports',
-  ).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('heading', { name: 'What the public record says' })).toBeVisible();
+  await expect(
+    page.getByText('Of the 2 companies that sent you mail:', { exact: true }),
+  ).toBeVisible();
+  await button(page, 'Requests for breach-listed companies').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('holdings-overview.png') });
-  await button(page, 'Prepare data requests for 1 company with breach reports').click();
+  await button(page, 'Requests for breach-listed companies').click();
   await expect(button(page, 'Prepare data request for adobe.com')).toBeVisible();
   await expect(button(page, 'Prepare data request for acme.example')).toHaveCount(0);
   expect(external).toEqual([]);
@@ -139,7 +138,10 @@ test('holding groups distinguish mixed evidence and keep graph geometry legible'
   await pick(
     page,
     Array.from({ length: 12 }, (_, i) =>
-      message(`company${i}.example`, i < 6 ? 'Your package is out for delivery' : 'Your invoice'),
+      message(
+        `company${i}.example`,
+        i < 6 ? 'Your package is out for delivery' : 'Your invoice is ready',
+      ),
     ).join(''),
   );
   await button(page, 'Add these 12 companies to my map').click();
@@ -163,7 +165,7 @@ test('generated request progress saves only under the right consent and can be r
   await page.goto('/settings');
   await button(page, 'Remember on this device').click();
   await button(page, 'Import mail export').click();
-  await pick(page, message('acme.example', 'Your receipt'));
+  await pick(page, message('acme.example', 'Your receipt #AX382'));
   await button(page, 'Add acme.example').click();
   await button(page, 'View my map').click();
   await continueImportNavigation(page);

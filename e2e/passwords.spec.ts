@@ -20,6 +20,7 @@ test('password CSV is explicit and local, has separate evidence, and runs only r
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/overview');
+  await page.getByRole('button', { name: 'View checks', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '0 of 13 checks run', exact: true }),
   ).toBeVisible();
@@ -77,6 +78,7 @@ test('password CSV is explicit and local, has separate evidence, and runs only r
   await page.getByTestId('holdings-table').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('password-holdings.png') });
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.getByRole('button', { name: 'View checks', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '2 of 13 checks run', exact: true }),
   ).toBeVisible();
@@ -89,7 +91,7 @@ test('password CSV is explicit and local, has separate evidence, and runs only r
   await expect(page.getByText('Not run', { exact: true })).toHaveCount(1);
   await expect(page.getByText(/Not performed by this app yet/)).toBeVisible();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: 'Review all checks', exact: true }).click();
+  await page.getByRole('button', { name: 'View checks', exact: true }).click();
   await expect(page.getByText('Not run', { exact: true })).toHaveCount(11);
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('checks.png'), fullPage: true });
@@ -168,6 +170,7 @@ test('unsupported password headers fail safely without running a check', async (
     page.getByRole('button', { name: 'Add these 0 companies to my map', exact: true }),
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.getByRole('button', { name: 'View checks', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '0 of 13 checks run', exact: true }),
   ).toBeVisible();
@@ -186,7 +189,7 @@ test('browser back preserves the queue after the visible reload disclosure', asy
   );
   await page.goBack();
   await expect(
-    page.getByRole('heading', { name: 'Your privacy overview', exact: true }),
+    page.getByRole('heading', { name: 'What the public record says', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Import mail export', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add acme.test', exact: true })).toBeVisible();

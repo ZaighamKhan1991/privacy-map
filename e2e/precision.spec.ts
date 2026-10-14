@@ -100,7 +100,7 @@ test('www public samples display for the bare company domain with exactness disc
   await button(page, 'View my map').click();
   await continueImportNavigation(page);
   await button(page, 'Open 411.com').click();
-  await button(page, 'Explore public website requests').click();
+  await page.getByRole('button', { name: /^Explore \d+ sampled website requests?$/ }).click();
   const web = page.getByTestId('website-trackers');
   await expect(web).toContainText('One leading www. is treated as the same site');
   await expect(web).toContainText('other subdomains are not matched to the base domain');

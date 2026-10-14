@@ -164,6 +164,7 @@ export default function CompanyDetail() {
                 <Badge>{fact.value}</Badge>
               </View>
               <Body>{fact.explanation}</Body>
+              {source.excerpt && <Small>Source excerpt: “{source.excerpt}”</Small>}
               <Small>
                 {source.region} · {company.isDemo ? 'Example review' : 'Reviewed'}:{' '}
                 {source.reviewedAt ?? 'Unknown'}

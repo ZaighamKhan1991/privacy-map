@@ -47,12 +47,13 @@ describe('bounded local MBOX parsing', () => {
   it('handles folded headers, CRLF/chunk boundaries, dedupe and strongest signal without retaining message text', async () => {
     const result = await parse(
       message('Service\r\n <unique-person@mail.acme.test>', 'newsletter') +
-        message('other@acme.test', 'Please RESET YOUR PASSWORD now'),
+        message('other@acme.test', 'Please RESET YOUR PASSWORD'),
       1,
     );
     expect(result.candidates).toEqual([
       {
         domain: 'acme.test',
+        classifierVersion: 2,
         signal: 'ACCOUNT_RECOVERY',
         signals: ['ACCOUNT_RECOVERY', 'BULK'],
         messageCount: 2,
@@ -70,6 +71,7 @@ describe('bounded local MBOX parsing', () => {
     expect(Object.keys(result.candidates[0]!)).toEqual([
       'domain',
       'signal',
+      'classifierVersion',
       'signals',
       'messageCount',
       'importedAt',
@@ -89,7 +91,7 @@ describe('bounded local MBOX parsing', () => {
     ['order confirmation', 'TRANSACTION'],
     ['your order', 'BULK'],
     ['welcome to', 'BULK'],
-    ['thanks for signing up', 'SIGNUP'],
+    ['thanks for signing up', 'BULK'],
     ['your new account', 'BULK'],
     ['A special offer', 'BULK'],
   ])('classifies %s as %s', async (subject, signal) => {

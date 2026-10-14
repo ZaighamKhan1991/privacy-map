@@ -22,12 +22,16 @@ import Graph from '../components/Graph';
 import EvidencePanel from '../components/EvidencePanel';
 import Panel from '../components/Panel';
 import { holdingGroup, holdingGroupLabels, HOLDING_DISCLAIMER } from '../lib/domain/holdings';
+import {
+  earlierClassifier,
+  EARLIER_CLASSIFIER_CAPTION,
+  inferenceSignals,
+} from '../lib/import/inference';
 import { BreachAttribution } from '../components/BreachCard';
 import { retrievedAt } from '../lib/data/breaches';
 import { RECORDS_INFERENCE_CAPTION } from '../lib/presentation/holdings';
 import { InferenceBadge } from '../components/HoldingsCard';
-import OwnershipGroups from '../components/Ownership';
-import { knowledgeAmount, knowledgeText } from '../lib/presentation/knowledge';
+import { knowledgeAmount, knowledgeCounts } from '../lib/presentation/knowledge';
 
 export default function MapScreen() {
   const { view: queryView } = useLocalSearchParams<{ view?: string }>();
@@ -51,14 +55,12 @@ function MapContent({ initialView }: { initialView: string }) {
   const [holding, setHolding] = useState('All holdings');
   const [grouping, setGrouping] = useState('Holdings');
   const [focus, setFocus] = useState<string | null>(null);
+  const [groupPage, setGroupPage] = useState<number | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [legend, setLegend] = useState(false);
   const companies = availableCompanies.filter((c) => workspace.companyIds.includes(c.id));
   const signals = Object.fromEntries(
-    Object.entries(workspace.imports?.confirmed ?? {}).map(([id, c]) => [
-      id,
-      c.signals ?? [c.signal],
-    ]),
+    Object.entries(workspace.imports?.confirmed ?? {}).map(([id, c]) => [id, inferenceSignals(c)]),
   );
   const importSources: Record<string, Evidence> = {};
   if (mode === 'personal')
@@ -89,8 +91,16 @@ function MapContent({ initialView }: { initialView: string }) {
         holding === 'All holdings' ||
         holdingGroup(signals[c.id]) === holding),
   );
+  const page =
+    groupPage === null
+      ? null
+      : Math.min(groupPage, Math.max(0, Math.ceil(filtered.length / 10) - 1));
   const nodes = graphNodes(
-    focus ? filtered.filter((c) => c.id === focus) : companies,
+    focus
+      ? filtered.filter((c) => c.id === focus)
+      : page !== null
+        ? filtered.slice(page * 10, (page + 1) * 10)
+        : companies,
     category,
     query,
     mode === 'personal' && grouping === 'Holdings'
@@ -115,6 +125,10 @@ function MapContent({ initialView }: { initialView: string }) {
       <Heading level={1}>
         {mode === 'demo' ? 'A sample footprint, connected.' : 'Your footprint, connected.'}
       </Heading>
+      {mode === 'personal' &&
+        Object.values(workspace.imports?.confirmed ?? {}).some(earlierClassifier) && (
+          <Small>{EARLIER_CLASSIFIER_CAPTION}</Small>
+        )}
       <Body muted>
         {mode === 'demo'
           ? 'A fictional relationship diagram. Start with a category, then explore a company and its evidence.'
@@ -160,6 +174,7 @@ function MapContent({ initialView }: { initialView: string }) {
             onChange={(q) => {
               setQuery(q);
               setFocus(null);
+              setGroupPage(null);
             }}
           />
           <Filters
@@ -168,18 +183,20 @@ function MapContent({ initialView }: { initialView: string }) {
             onChange={(c) => {
               setCategory(c);
               setFocus(null);
+              setGroupPage(null);
             }}
           />
           {mode === 'personal' && (
             <>
               <Filters
                 label="Map grouping"
-                options={['Holdings', 'Category', 'Ownership']}
+                options={['Holdings', 'Category']}
                 value={grouping}
                 onChange={(value) => {
                   setGrouping(value);
                   setHolding('All holdings');
                   setFocus(null);
+                  setGroupPage(null);
                 }}
               />
               <InferenceBadge records={records} />
@@ -199,6 +216,7 @@ function MapContent({ initialView }: { initialView: string }) {
                       )?.[0] ?? 'All holdings',
                     );
                     setFocus(null);
+                    setGroupPage(null);
                   }}
                 />
               )}
@@ -223,17 +241,15 @@ function MapContent({ initialView }: { initialView: string }) {
             {filtered.length} of {companies.length} companies shown
             {focus ? ' · One company focused in the diagram' : ''}
           </Small>
-          {view === 'Map view' &&
-            grouping !== 'Ownership' &&
-            nodes.some((n) => n.company === null) && (
-              <Small>
-                Grouped into {nodes.length}{' '}
-                {mode === 'personal' && grouping === 'Holdings'
-                  ? 'possible-holdings groups'
-                  : 'categories'}{' '}
-                because more than 10 companies match. Select a group to see its companies.
-              </Small>
-            )}
+          {view === 'Map view' && nodes.some((n) => n.company === null) && (
+            <Small>
+              Grouped into {nodes.length}{' '}
+              {mode === 'personal' && grouping === 'Holdings'
+                ? 'possible-holdings groups'
+                : 'categories'}{' '}
+              because more than 10 companies match. Select a group to see its companies.
+            </Small>
+          )}
           <View style={styles.row}>
             <Badge>
               {mode === 'demo'
@@ -247,10 +263,7 @@ function MapContent({ initialView }: { initialView: string }) {
               Clear the search or choose another category to see your companies.
             </Empty>
           )}
-          {mode === 'personal' && grouping === 'Ownership' && (
-            <OwnershipGroups companies={filtered} />
-          )}
-          {view === 'Map view' && filtered.length > 0 && grouping !== 'Ownership' && (
+          {view === 'Map view' && filtered.length > 0 && (
             <Card style={{ padding: 12 }}>
               <Graph
                 nodes={nodes}
@@ -260,11 +273,12 @@ function MapContent({ initialView }: { initialView: string }) {
                   else {
                     if (n.group) setHolding(n.group);
                     else setCategory(n.category);
-                    if (n.count > 10) setView('List view');
+                    setGroupPage(0);
                   }
                 }}
                 onReset={() => {
                   setFocus(null);
+                  setGroupPage(null);
                   setQuery('');
                   setCategory('All');
                   setHolding('All holdings');
@@ -272,6 +286,34 @@ function MapContent({ initialView }: { initialView: string }) {
                 }}
               />
             </Card>
+          )}
+          {view === 'Map view' && page !== null && !focus && (
+            <View style={styles.stack}>
+              <Small>
+                Inside this group · Companies {page * 10 + 1}–
+                {Math.min((page + 1) * 10, filtered.length)} of {filtered.length}
+              </Small>
+              <View style={styles.row}>
+                <Button
+                  label="Previous companies"
+                  disabled={page === 0}
+                  onPress={() => setGroupPage(page - 1)}
+                />
+                <Button
+                  label="Next companies"
+                  disabled={(page + 1) * 10 >= filtered.length}
+                  onPress={() => setGroupPage(page + 1)}
+                />
+                <Button
+                  label="All groups"
+                  onPress={() => {
+                    setGroupPage(null);
+                    setHolding('All holdings');
+                    setCategory('All');
+                  }}
+                />
+              </View>
+            </View>
           )}
           {view === 'Map view' && focusedCompany && (
             <Card>
@@ -316,7 +358,7 @@ function MapContent({ initialView }: { initialView: string }) {
                     : 'Your list ━━ company · Added by you'}
                 </Badge>
                 {importSources[c.id] && <Badge>{observationLabel(importSources[c.id]!)}</Badge>}
-                {mode === 'personal' && <Small>{knowledgeText(signals[c.id])}</Small>}
+                {mode === 'personal' && <Small>{knowledgeCounts(signals[c.id])}</Small>}
                 {mode === 'personal' && (
                   <Small>
                     {breachChecks[c.id]?.sources.length
@@ -357,8 +399,8 @@ function MapContent({ initialView }: { initialView: string }) {
             not safe.
           </Body>
           <Body>
-            Ownership uses separate double rules labelled “is owned by.” Public website requests
-            appear in a separate company section. Neither is a personal data-transfer edge.
+            Ownership details are on company pages. Public website requests appear in a separate
+            company section. Neither is a personal data-transfer edge.
           </Body>
           <Body>
             · · · Blue dotted line: you confirmed a domain from your mail or saved-login file.

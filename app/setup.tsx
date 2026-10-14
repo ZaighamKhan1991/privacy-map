@@ -90,8 +90,8 @@ export default function Setup() {
       </Card>
       {rejectionFull && (
         <Body>
-          The import decision limit is full. Clear app data in Settings before removing more
-          imported companies.
+          The import decision limit is full. Use Suggest again for a previously removed domain on
+          the import screen to make room for another removal.
         </Body>
       )}
       <Search value={query} onChange={setQuery} />

@@ -52,7 +52,7 @@ it('reads only requested headers, paginates, deduplicates IDs/domains, and retai
       metadata(
         id,
         id === 'three' ? 'mail.bbc.co.uk' : 'acme.test',
-        id === 'one' ? 'newsletter' : 'password reset RAW_SUBJECT',
+        id === 'one' ? 'newsletter' : '[RAW_SUBJECT] password reset',
       ),
     );
   });

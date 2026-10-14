@@ -1,3 +1,4 @@
+import { CLASSIFIER_VERSION, subjectSignal } from './subject-signal';
 import { isDomain, isExcludedSender, registrableDomain } from '../data/senders';
 import {
   ImportCandidate,
@@ -7,42 +8,14 @@ import {
   Signal,
   signalRank,
   canonicalSignals,
+  MonthRanges,
 } from './models';
 
 const MAX_LINE = 16 * 1024;
 const MAX_HEADERS = 64 * 1024;
 export const ENVELOPE =
-  /^From \S+ (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2} \d{2}:\d{2}(?::\d{2})?(?: [\w+-]+)? \d{4}(?: .*)?$/;
-// Prefer a weak mail trace to a false holding. Bare product/topic words are not events.
-const triggers: [Signal, RegExp][] = [
-  [
-    'ACCOUNT_RECOVERY',
-    /\b(?:reset your password|password reset|verify your email|confirm your email)\b/i,
-  ],
-  [
-    'POLICY_NOTICE',
-    /(?:^|:\s*)(?:(?:updates? to (?:our|the)|we have updated our) (?:privacy policy|terms of (?:service|use))|(?:our )?(?:privacy policy|terms of (?:service|use)) (?:update|has been updated)|changes to our terms(?: of (?:service|use))?)[.!]?$/i,
-  ],
-  [
-    'SHIPPING',
-    /\b(?:your (?:order|package|parcel) (?:has shipped|shipped|is (?:on its way|out for delivery))|your delivery(?: is (?:scheduled|arriving|out for delivery)|$)|your tracking number\s*[:#]|tracking number:\s*[a-z0-9])/i,
-  ],
-  [
-    'TRANSACTION',
-    /\b(?:your (?:receipt|invoice)\b|(?:receipt|invoice) (?:for|from)\b|payment receipt\b|invoice (?:#[a-z0-9]|attached\b)|order confirmation\b|your order (?:#[a-z0-9]|(?:is |has been )?confirmed\b))/i,
-  ],
-  [
-    'SIGNUP',
-    /\b(?:thanks for signing up|your new account(?: is ready| has been created)|welcome to [a-z][\w-]+[.!]?$)/i,
-  ],
-];
-const marketing =
-  /\b(?:sale|savings|discounts?|deals?|offers?|save up to|limited time|shop now|newsletter|unsubscribe|last chance|black friday|cyber monday|templates?|guide|tutorial|invoice software|invoice generator|receipt books?)\b|\d+(?:\.\d+)?\s*%\s*off\b|(?:save|off|discount)\s*[$£€]\s*\d|[$£€]\s*\d+(?:\.\d+)?\s*(?:off|discount)|\bfree\s+(?:invoice|receipt|delivery|shipping|book|tote|gift|template)|\bwelcome to (?:summer|winter|spring|autumn|fall)\b/i;
-// A separate promotional suffix cannot erase an already stated, concrete order/payment event.
-// It must follow a delimiter; marketing in the event clause still wins. Signup/policy ambiguity
-// never receives this exception.
-const completedEvent =
-  /(?:^|:\s*)(?:your (?:order|package|parcel) (?:has shipped|shipped|is (?:on its way|out for delivery))|your (?:receipt|invoice)\b|payment receipt\b|receipt for order\b|order confirmation\b)/i;
+  /^From \S+ (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2} \d{2}:\d{2}(?::\d{2})?(?: [\w+-]+)? (\d{4})(?: .*)?$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // Decode only RFC 2047 header words. Decoded subjects never leave this function's caller.
 function decodeSubject(subject: string) {
   return subject
@@ -70,20 +43,7 @@ function decodeSubject(subject: string) {
     );
 }
 export function classifySubject(subject: string): Signal {
-  const text = decodeSubject(subject).replace(/\s+/g, ' ').trim();
-  const match = triggers.find(([, pattern]) => pattern.test(text));
-  if (!match) return 'BULK';
-  if (!marketing.test(text)) return match[0];
-  const firstClause = text.split(/\s+[—–|]\s+|\s+-\s+|;\s*|,?\s+(?=plus\b)/i)[0]!;
-  if (
-    ['SHIPPING', 'TRANSACTION'].includes(match[0]) &&
-    firstClause !== text &&
-    !marketing.test(firstClause) &&
-    completedEvent.test(firstClause) &&
-    match[1].test(firstClause)
-  )
-    return match[0];
-  return 'BULK';
+  return subjectSignal(decodeSubject(subject));
 }
 export function senderDomain(from: string): string | null {
   // Conservative single-mailbox parsing. Ambiguous or exotic address syntax stays unclassified.
@@ -118,6 +78,8 @@ export async function parseMbox(
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');
   const candidates = new Map<string, ImportCandidate>();
+  const monthRanges: MonthRanges = {};
+  let envelopeMonth = '';
   let bytes = 0,
     messages = 0,
     excluded = 0,
@@ -168,8 +130,14 @@ export async function parseMbox(
           throw new Error(
             `This file contains more than ${MAX_DOMAINS} sender domains. Export a smaller mail selection; no partial results were added.`,
           );
+        const range = monthRanges[base];
+        monthRanges[base] = {
+          firstMonth: range && range.firstMonth < envelopeMonth ? range.firstMonth : envelopeMonth,
+          lastMonth: range && range.lastMonth > envelopeMonth ? range.lastMonth : envelopeMonth,
+        };
         candidates.set(base, {
           domain: base,
+          classifierVersion: CLASSIFIER_VERSION,
           signal:
             previous && signalRank[previous.signal] <= signalRank[signal]
               ? previous.signal
@@ -186,8 +154,10 @@ export async function parseMbox(
     subject = '';
   }
   function consumeLine(text: string, truncated: boolean) {
-    if (!truncated && ENVELOPE.test(text)) {
+    const envelope = !truncated && ENVELOPE.exec(text);
+    if (envelope) {
       finishMessage();
+      envelopeMonth = `${envelope[2]}-${String(MONTHS.indexOf(envelope[1]!) + 1).padStart(2, '0')}`;
       messages++;
       active = true;
       headers = true;
@@ -274,6 +244,7 @@ export async function parseMbox(
       );
     options.onProgress?.(bytes);
     return ImportResultSchema.parse({
+      monthRanges,
       candidates: [...candidates.values()].sort(
         (a, b) => signalRank[a.signal] - signalRank[b.signal] || a.domain.localeCompare(b.domain),
       ),
@@ -295,5 +266,7 @@ export async function parseMbox(
     from = '';
     subject = '';
     candidates.clear();
+    envelopeMonth = '';
+    for (const domain of Object.keys(monthRanges)) delete monthRanges[domain];
   }
 }

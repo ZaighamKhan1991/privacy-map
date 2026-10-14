@@ -27,8 +27,19 @@ import HoldingsCard from '../components/HoldingsCard';
 import EvidencePanel from '../components/EvidencePanel';
 import MailImport from '../components/MailImport';
 import GmailConnect from '../components/GmailConnect';
+import {
+  ENGLISH_RESULT_CAPTION,
+  REVIEW_SORTS,
+  sortReview,
+} from '../lib/presentation/import-review';
 import PasswordImport from '../components/PasswordImport';
 import { useNavigationGuard } from '../lib/navigation-context';
+import {
+  earlierClassifier,
+  EARLIER_CLASSIFIER_CAPTION,
+  isClassificationRefresh,
+} from '../lib/import/inference';
+import { mailSummary } from '../lib/presentation/mail-summary';
 
 const EMPTY_IMPORT = emptyImport();
 const defaultSelection = (pending: ImportCandidate[]) =>
@@ -50,6 +61,8 @@ export default function ImportScreen() {
 }
 function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'passwords' }) {
   const [source, setSource] = useState(initialSource);
+  const [advanced, setAdvanced] = useState(initialSource === 'gmail');
+  const [sort, setSort] = useState<string>('Signal strength');
   const { state, mode, dispatch, rememberImports, rememberNewSources } = useWorkspace();
   const { requestNavigation, setImportExit } = useNavigationGuard();
   const [connected, setConnected] = useState(false);
@@ -62,13 +75,18 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
   const [signalFilter, setSignalFilter] = useState('All signals');
   const imports = state.personal.imports ?? EMPTY_IMPORT;
   const [selection, setSelection] = useState(() => ({
-    pending: imports.pending,
+    queueVersion: state.importQueueVersion,
     domains: defaultSelection(imports.pending),
   }));
-  // A replaced queue gets fresh defaults; selection never enters workspace state or storage.
-  if (selection.pending !== imports.pending) {
-    setSelection({ pending: imports.pending, domains: defaultSelection(imports.pending) });
+  // A session-only revision distinguishes new reads, including two on the same day.
+  // Per-row actions, partial batches and cross-tab pruning preserve explicit unticks.
+  if (selection.queueVersion !== state.importQueueVersion) {
+    setSelection({
+      queueVersion: state.importQueueVersion,
+      domains: defaultSelection(imports.pending),
+    });
   }
+  const reviewMail = mailSummary(imports.pending);
   const selectedDomains = selection.domains;
   const toggleDomains = (domains: string[], select: boolean) => {
     setSelection((previous) => {
@@ -93,28 +111,33 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
     );
     return () => setImportExit({ pending: 0, unsaved: false, connected: false });
   }, [mode, imports.pending.length, unsaved, connected, setImportExit]);
-  const tier = { Strong: 0, Medium: 1, Weak: 2 };
-  const visible = imports.pending
-    .filter(
+  const visible = sortReview(
+    imports.pending.filter(
       (c) =>
         c.domain.includes(query.trim().toLowerCase()) &&
         (signalFilter === 'All signals' ||
           (c.signals ?? [c.signal]).some((s) => signalLabels[s] === signalFilter)),
-    )
-    .sort((a, b) => tier[signalStrength(a.signal)] - tier[signalStrength(b.signal)]);
+    ),
+    state.importMonthRanges,
+    sort,
+  );
   const selected = imports.pending.filter((c) => selectedDomains.has(c.domain));
   const allVisibleSelected =
     visible.length > 0 && visible.every((c) => selectedDomains.has(c.domain));
   const otherEmail = imports.pending.filter(
     (c) => c.signal === 'BULK' && !selectedDomains.has(c.domain),
   );
-  const batchFull = Object.keys(imports.confirmed).length + selected.length > MAX_DOMAINS;
+  const batchFull =
+    Object.keys(imports.confirmed).length +
+      selected.filter((c) => !imports.confirmed[candidateCompanyId(c)]).length >
+    MAX_DOMAINS;
   const shown = visible.slice(0, limit);
   const forget = () => {
     dispatch({ type: 'IMPORT_FORGET', mode });
     setNotice('Pending suggestions and the import summary were forgotten.');
   };
   const receive = (result: ImportResult) => {
+    setSort('Signal strength');
     dispatch({ type: 'IMPORT_RESULT', mode, result });
     setLimit(20);
     setNotice(
@@ -137,6 +160,21 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
   return (
     <View style={styles.stack}>
       <Heading level={1}>Add companies from your own records</Heading>
+      <Body>
+        Find who has sent you mail, review public policies where available, and ask companies what
+        they hold.
+      </Body>
+      {Object.values(imports.confirmed).some(earlierClassifier) && (
+        <Card>
+          <Heading>Refresh earlier mail estimates</Heading>
+          <Small>{EARLIER_CLASSIFIER_CAPTION}</Small>
+          <Body>
+            Choose a mail file below. Matching earlier records appear for explicit review;
+            confirming refreshes their mail evidence and keeps your companies and task progress.
+            Gmail reads still require your separate action.
+          </Body>
+        </Card>
+      )}
       {(imports.pending.length > 0 || unsaved || connected) && (
         <Card testID="import-continuity-note">
           {!!imports.pending.length && (
@@ -169,14 +207,6 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
           }}
         />
         <Button
-          label="Read from Gmail"
-          selected={source === 'gmail'}
-          disabled={busy}
-          onPress={() => {
-            if (source !== 'gmail') requestNavigation(() => setSource('gmail'));
-          }}
-        />
-        <Button
           label="Import saved logins"
           selected={source === 'passwords'}
           disabled={busy}
@@ -185,6 +215,34 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
           }}
         />
       </View>
+      <Button
+        label={advanced ? 'Hide advanced' : 'Advanced'}
+        selected={advanced}
+        onPress={() => {
+          if (advanced && source === 'gmail')
+            requestNavigation(() => {
+              setSource('file');
+              setAdvanced(false);
+            });
+          else setAdvanced(!advanced);
+        }}
+      />
+      {advanced && (
+        <Card>
+          <Heading level={3}>Advanced Gmail setup</Heading>
+          <Small>
+            Requires your own Google OAuth client ID. Public Google verification is not available.
+          </Small>
+          <Button
+            label="Read from Gmail"
+            selected={source === 'gmail'}
+            disabled={busy}
+            onPress={() => {
+              if (source !== 'gmail') requestNavigation(() => setSource('gmail'));
+            }}
+          />
+        </Card>
+      )}
       {source === 'gmail' ? (
         <Card>
           <GmailConnect
@@ -265,6 +323,9 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
       {imports.summary && (
         <Card>
           <Heading>What was read</Heading>
+          {imports.summary.origin?.kind !== 'PASSWORD_MANAGER' && (
+            <Small>{ENGLISH_RESULT_CAPTION}</Small>
+          )}
           <Body>
             {imports.summary.messages}{' '}
             {imports.summary.origin?.kind === 'PASSWORD_MANAGER' ? 'saved-login rows' : 'messages'}{' '}
@@ -342,6 +403,21 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
           )}
         </Card>
       )}
+      {!!reviewMail.senders && (
+        <Card>
+          <Heading>{reviewMail.senders} sender domains to review</Heading>
+          <Body>
+            {reviewMail.concentrated}{' '}
+            {reviewMail.concentrated === 1 ? 'sender accounts' : 'senders account'} for{' '}
+            {reviewMail.percent}% of the messages represented in this mail review queue.
+          </Body>
+          <Small>
+            Transactional or shipping patterns recognised for {reviewMail.transactional} of{' '}
+            {reviewMail.senders} senders. Other email still gives you a starting point for a data
+            request. These counts exclude already reviewed, unread and excluded senders.
+          </Small>
+        </Card>
+      )}
       <Heading>Review suggestions</Heading>
       <Small>
         Strong, medium, and weak describe matching evidence. A saved login is a strong clue but may
@@ -365,6 +441,23 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
           setLimit(20);
         }}
       />
+      {Object.keys(state.importMonthRanges).length > 0 && (
+        <>
+          <Filters
+            label="Review order"
+            options={[...REVIEW_SORTS]}
+            value={sort}
+            onChange={(value) => {
+              setSort(value);
+              setLimit(20);
+            }}
+          />
+          <Small>
+            Envelope months describe messages in this file only, not your first or last contact.
+            Dates are unverified and stay in this review session.
+          </Small>
+        </>
+      )}
       <Body>
         Strong and medium mail matches are pre-selected. Untick anything that is not yours, then add
         the rest. Other email and saved-login domains start unticked.
@@ -413,85 +506,111 @@ function ImportContent({ initialSource }: { initialSource: 'file' | 'gmail' | 'p
           }
         />
       )}
-      {['Strong', 'Medium', 'Weak'].map((strength) => {
-        const group = shown.filter((c) => signalStrength(c.signal) === strength);
-        return group.length ? (
-          <View key={strength} style={styles.stack}>
-            <Heading level={3}>{strength} matches</Heading>
-            {strength === 'Weak' && (
-              <Small>
-                Other email — these arrived from an address at this domain, with no subject pattern
-                to say what the relationship is. They are not pre-selected.
-              </Small>
-            )}
-            {group.map((candidate) => {
-              const companyId = candidateCompanyId(candidate);
-              const alreadyAdded = state.personal.companyIds.includes(companyId);
-              return (
-                <Card key={candidate.domain}>
-                  <Text style={[styles.h2, { flexShrink: 1 }]}>{candidate.domain}</Text>
-                  <Badge>
-                    {signalLabels[candidate.signal]} · {strength}
-                  </Badge>
-                  <Button
-                    label={`Select ${candidate.domain}`}
-                    selected={selectedDomains.has(candidate.domain)}
-                    disabled={busy}
-                    onPress={() =>
-                      toggleDomains([candidate.domain], !selectedDomains.has(candidate.domain))
-                    }
-                  />
-                  {candidate.origin?.kind === 'PASSWORD_MANAGER' && (
-                    <Small>
-                      From your saved-login file. Not pre-selected — a saved login is stronger
-                      evidence than a mail trace and is saved under a separate choice.
-                    </Small>
-                  )}
-                  <Small>{observationLabel(importedEvidence(companyId, candidate))}</Small>
-                  <Body>
-                    {candidate.messageCount}{' '}
-                    {candidate.origin?.kind === 'PASSWORD_MANAGER'
-                      ? 'saved-login row(s)'
-                      : 'message(s)'}{' '}
-                    in this {candidate.origin?.kind === 'GMAIL' ? 'Gmail read' : 'export'}.{' '}
-                    {alreadyAdded
-                      ? 'This company is already on your list. Add to attach the import evidence.'
-                      : 'Review the site domain before adding it.'}
-                  </Body>
-                  <HoldingsCard candidate={candidate} />
-                  <View style={styles.row}>
+      {(sort === 'Signal strength' ? ['Strong', 'Medium', 'Weak'] : ['Date order']).map(
+        (strength) => {
+          const group =
+            sort === 'Signal strength'
+              ? shown.filter((c) => signalStrength(c.signal) === strength)
+              : shown;
+          return group.length ? (
+            <View key={strength} style={styles.stack}>
+              {strength === 'Weak' && (
+                <Small>
+                  Other email — these arrived from an address at this domain, with no subject
+                  pattern to say what the relationship is. They are not pre-selected.
+                </Small>
+              )}
+              {group.map((candidate) => {
+                const strength = signalStrength(candidate.signal);
+                const range = state.importMonthRanges[candidate.domain];
+                const companyId = candidateCompanyId(candidate);
+                const alreadyAdded = state.personal.companyIds.includes(companyId);
+                const refresh = isClassificationRefresh(candidate, imports.confirmed[companyId]);
+                return (
+                  <Card key={candidate.domain} testID="review-candidate">
+                    <Text style={[styles.h2, { flexShrink: 1 }]}>{candidate.domain}</Text>
+                    <Badge>
+                      {signalLabels[candidate.signal]} · {strength}
+                    </Badge>
                     <Button
-                      label={`Add ${candidate.domain}`}
-                      variant="primary"
-                      disabled={busy || Object.keys(imports.confirmed).length >= MAX_DOMAINS}
-                      onPress={() => {
-                        dispatch({ type: 'IMPORT_CONFIRM', mode, domain: candidate.domain });
-                        setNotice(
-                          `${candidate.domain} added by you. Import evidence is attached to its map entry.`,
-                        );
-                      }}
+                      label={`Select ${candidate.domain}`}
+                      selected={selectedDomains.has(candidate.domain)}
+                      disabled={busy}
+                      onPress={() =>
+                        toggleDomains([candidate.domain], !selectedDomains.has(candidate.domain))
+                      }
                     />
-                    <Button
-                      label={`Reject ${candidate.domain}`}
-                      disabled={busy || imports.rejectedDomains.length >= MAX_DOMAINS}
-                      onPress={() => {
-                        dispatch({ type: 'IMPORT_REJECT', mode, domain: candidate.domain });
-                        setNotice(
-                          `${candidate.domain} rejected. It will stay hidden on re-import while this decision is retained.`,
-                        );
-                      }}
-                    />
-                    <Button
-                      label={`Evidence for ${candidate.domain}`}
-                      onPress={() => setEvidence(importedEvidence(companyId, candidate))}
-                    />
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
-        ) : null;
-      })}
+                    {candidate.origin?.kind === 'PASSWORD_MANAGER' && (
+                      <Small>
+                        From your saved-login file. Not pre-selected — a saved login is stronger
+                        evidence than a mail trace and is saved under a separate choice.
+                      </Small>
+                    )}
+                    <Small>{observationLabel(importedEvidence(companyId, candidate))}</Small>
+                    <Body>
+                      {candidate.messageCount}{' '}
+                      {candidate.origin?.kind === 'PASSWORD_MANAGER'
+                        ? 'saved-login row(s)'
+                        : 'message(s)'}{' '}
+                      in this {candidate.origin?.kind === 'GMAIL' ? 'Gmail read' : 'export'}.{' '}
+                      {refresh
+                        ? 'Review this fresh read. Add to refresh its mail evidence; your selection and task progress stay unchanged.'
+                        : alreadyAdded
+                          ? 'This company is already on your list. Add to attach the import evidence.'
+                          : 'Review the site domain before adding it.'}
+                    </Body>
+                    {!candidate.origin && (
+                      <Small>
+                        {range
+                          ? `Envelope months in this file: ${range.firstMonth}${range.firstMonth === range.lastMonth ? '' : `–${range.lastMonth}`}`
+                          : 'Envelope months unavailable for this review.'}
+                      </Small>
+                    )}
+                    <HoldingsCard candidate={candidate} />
+                    <View style={styles.row}>
+                      <Button
+                        label={`Add ${candidate.domain}`}
+                        variant="primary"
+                        disabled={
+                          busy || (!refresh && Object.keys(imports.confirmed).length >= MAX_DOMAINS)
+                        }
+                        onPress={() => {
+                          dispatch({ type: 'IMPORT_CONFIRM', mode, domain: candidate.domain });
+                          setNotice(
+                            `${candidate.domain} added by you. Import evidence is attached to its map entry.`,
+                          );
+                        }}
+                      />
+                      <Button
+                        label={
+                          refresh
+                            ? `Keep earlier record for ${candidate.domain}`
+                            : `Reject ${candidate.domain}`
+                        }
+                        disabled={
+                          busy || (!refresh && imports.rejectedDomains.length >= MAX_DOMAINS)
+                        }
+                        onPress={() => {
+                          dispatch({ type: 'IMPORT_REJECT', mode, domain: candidate.domain });
+                          setNotice(
+                            refresh
+                              ? `${candidate.domain}: earlier record kept. A future read can offer a refresh again.`
+                              : `${candidate.domain} rejected. It will stay hidden on re-import while this decision is retained.`,
+                          );
+                        }}
+                      />
+                      <Button
+                        label={`Evidence for ${candidate.domain}`}
+                        onPress={() => setEvidence(importedEvidence(companyId, candidate))}
+                      />
+                    </View>
+                  </Card>
+                );
+              })}
+            </View>
+          ) : null;
+        },
+      )}
       {(Object.keys(imports.confirmed).length >= MAX_DOMAINS ||
         imports.rejectedDomains.length >= MAX_DOMAINS) && (
         <Body>

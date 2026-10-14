@@ -111,6 +111,7 @@ export async function parsePasswordCsv(
           );
         candidates.set(domain, {
           domain,
+          classifierVersion: 2,
           signal: 'CREDENTIAL_SAVED',
           signals: ['CREDENTIAL_SAVED'],
           messageCount: (previous?.messageCount ?? 0) + 1,

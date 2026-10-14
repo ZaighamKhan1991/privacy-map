@@ -11,7 +11,7 @@ const fixture = [
   msg('spotify.com', 'Your order confirmation'),
   msg('bbc.co.uk', 'Welcome to FableNest'),
   msg('newsletter.test', 'Hello'),
-  msg('sendgrid.net', 'Your receipt'),
+  msg('sendgrid.net', 'Your receipt #AX382'),
 ].join('');
 const pick = (page: Page, content = fixture) =>
   page.getByLabel('Choose your mail file (MBOX, with or without an extension)').setInputFiles({
@@ -230,7 +230,7 @@ test('long domains fit and the empty company route has one main heading', async 
 }, info) => {
   const domain = `${'long'.repeat(15)}.test`;
   await page.goto('/import');
-  await pick(page, msg(domain, 'Your receipt'));
+  await pick(page, msg(domain, 'Your receipt #AX382'));
   await expect(button(page, `Add ${domain}`)).toBeVisible();
   await noOverflow(page);
   await button(page, `Add ${domain}`).click();
@@ -256,9 +256,9 @@ for (const kind of ['strong', 'mixed', 'other-email'] as const) {
     await page.goto('/import');
     const subjects =
       kind === 'strong'
-        ? ['Your receipt', 'Password reset', 'Your delivery']
+        ? ['Your receipt #AX382', 'Password reset', 'Your delivery is scheduled']
         : kind === 'mixed'
-          ? ['Your receipt', 'Welcome to FableNest', 'Bonjour']
+          ? ['Your receipt #AX382', 'Welcome to FableNest', 'Bonjour']
           : ['Bonjour', 'Hola', 'こんにちは'];
     const domains = subjects.map((_, i) => `sender${i}.test`);
     await pick(page, subjects.map((subject, i) => msg(domains[i]!, subject)).join(''));
@@ -293,7 +293,7 @@ for (const kind of ['strong', 'mixed', 'other-email'] as const) {
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`${kind}-map.png`) });
     await button(page, 'Overview').click();
-    await expect(page.getByText(/What your records suggest:/)).toBeVisible();
+    await expect(page.getByText(/Nothing here is a score/)).toBeVisible();
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`${kind}-overview.png`) });
   });
@@ -304,7 +304,7 @@ test('unticking preserves pending domains and 50-row review controls fit at ever
 }, info) => {
   await page.goto('/import');
   const domains = Array.from({ length: 50 }, (_, i) => `mail${i}.test`);
-  await pick(page, domains.map((domain) => msg(domain, 'Your receipt')).join(''));
+  await pick(page, domains.map((domain) => msg(domain, 'Your receipt #AX382')).join(''));
   await expect(button(page, 'Add these 50 companies to my map')).toBeEnabled();
   await button(page, 'Select mail0.test').click();
   await button(page, 'Select mail1.test').click();

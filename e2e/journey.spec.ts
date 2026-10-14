@@ -100,14 +100,13 @@ test('complete demo and personal journey without a backend or hidden requests', 
   await sampleLabel(page);
   await page.getByRole('button', { name: 'Switch to personal', exact: true }).click();
   await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Personal privacy score: Not assessed/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What remains unknown' })).toBeVisible();
+  await expect(page.getByText(/Nothing here is a score/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What the public record says' })).toBeVisible();
   await expect(page.getByText('SAMPLE PRIVACY SCORE', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Demo — fictional data', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'View AI Privacy', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'AI exposure has not been checked' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View AI Privacy', exact: true })).toHaveCount(0);
+  await page.goto('/ai');
+  await expect(page).toHaveURL(/\/overview$/);
   await nav(page, 'Map');
   await page.getByRole('button', { name: 'Add a reviewed company', exact: true }).click();
   await page.getByRole('button', { name: 'Add Gmail', exact: true }).click();

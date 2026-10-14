@@ -17,6 +17,48 @@ const setImportExit = vi.fn();
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null, Circle: () => null }));
 afterEach(cleanup);
 
+it('preserves explicit unticks across per-row Add, Reject and partial batch; a same-day read resets defaults', () => {
+  const candidates = ['keep', 'add', 'reject', 'batch'].map(
+    (name) => resultFor(`${name}.test`).candidates[0]!,
+  );
+  const result = { candidates, summary: { ...resultFor().summary, candidates: 4, messages: 4 } };
+  let state = workspaceReducer(initialState(), { type: 'IMPORT_RESULT', mode: 'personal', result });
+  const dispatch = vi.fn((event) => {
+    state = workspaceReducer(state, event);
+  });
+  context.value = {
+    state,
+    mode: 'personal',
+    dispatch,
+    rememberImports: false,
+    rememberNewSources: false,
+  };
+  const app = render(<ImportScreen />);
+  fireEvent.click(screen.getByRole('button', { name: 'Select keep.test' }));
+  for (const event of [
+    { type: 'IMPORT_CONFIRM' as const, mode: 'personal' as const, domain: 'add.test' },
+    { type: 'IMPORT_REJECT' as const, mode: 'personal' as const, domain: 'reject.test' },
+    {
+      type: 'IMPORT_CONFIRM_BATCH' as const,
+      mode: 'personal' as const,
+      candidates: [candidates[3]!],
+    },
+  ]) {
+    dispatch(event);
+    context.value = { ...context.value, state };
+    app.rerender(<ImportScreen />);
+    expect(
+      screen.getByRole('button', { name: 'Select keep.test' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  }
+  dispatch({ type: 'IMPORT_RESULT', mode: 'personal', result });
+  context.value = { ...context.value, state };
+  app.rerender(<ImportScreen />);
+  expect(
+    screen.getByRole('button', { name: 'Select keep.test' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+});
+
 it('makes an all-other-email queue visible with an enabled select-all path to add it', () => {
   const state = workspaceReducer(initialState(), {
     type: 'IMPORT_RESULT',
@@ -93,6 +135,7 @@ it('preselects strong and medium mail, leaves weak and password origins unticked
         progress: {},
         imports: { ...emptyImport(), pending: [...pending] },
       },
+      importQueueVersion: 1,
     },
   };
   app.rerender(<ImportScreen />);

@@ -12,6 +12,7 @@ import { resultFor } from './import-fixture';
 
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null, Circle: () => null }));
 vi.mock('../components/DataTable', () => import('../components/DataTable.web'));
+vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 afterEach(cleanup);
 it('renders one named inference-table caption with independent confidence and basis on every row', () => {
   render(

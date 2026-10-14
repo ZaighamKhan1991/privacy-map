@@ -1,0 +1,78 @@
+[
+  {
+    "id": "A01",
+    "sha256": "8bd4b37282294578c3384d40fb5dbbaf8a86c4e9173881d59bf6ed379a455656"
+  },
+  {
+    "id": "A02",
+    "sha256": "e15aacbf3fcd6961e5f5aa3fd7d873c6e0764080c61f8add161b8a52df0c4b24"
+  },
+  {
+    "id": "A03",
+    "sha256": "56c70670f0537098527512b35a9b841fbb65dcf48f47f4e0fbbba324fa8d363c"
+  },
+  {
+    "id": "A04",
+    "sha256": "642779099049a605568ceab77c4437133ae69107f55b4b1c2fa32725a689d5e7"
+  },
+  {
+    "id": "A05",
+    "sha256": "88d28601f0669ab103be480e87dc39f61d6a32c758f07b3d233208b75cde18a8"
+  },
+  {
+    "id": "A06",
+    "sha256": "47ad9b80ebb04ad9472ff81f9f275bed752628c49015514ba534ea819bd5c3c9"
+  },
+  {
+    "id": "B01",
+    "sha256": "4ceda5e78c08c824550c5fe6b59033ba11a446c2be90bf76b938842981d2699b"
+  },
+  {
+    "id": "B02",
+    "sha256": "a566752a1a7de5a6c241efd6830bdeaf9f9c731240d32be3247a2989f0cb53d2"
+  },
+  {
+    "id": "B03",
+    "sha256": "a8726f78c4add41a8b3e56f520c159d7d3881331aec86372a1a7c396f65d3135"
+  },
+  {
+    "id": "C01",
+    "sha256": "024b738573b10e1aae346a8d2a1fe5f1505febdeba059970aeb7448fecdf96ff"
+  },
+  {
+    "id": "C02",
+    "sha256": "55e32d78b4d97b3bd64234429c0490eb2b5a17b8bb36dfa1051447813bafa074"
+  },
+  {
+    "id": "D01",
+    "sha256": "c6eccbb8d1e6c009e755cb19608275ee5cdaa8b7b66642c5a7491524fece4558"
+  },
+  {
+    "id": "D02",
+    "sha256": "ff07701b8d10c636332f3806d07c086b7d479eb5b0d305243b66f39ffaa176ee"
+  },
+  {
+    "id": "D03",
+    "sha256": "917309ae54059faab07e72d00cc60dfd07f2d01a091f2ecb9e797c1238ad65a7"
+  },
+  {
+    "id": "E01",
+    "sha256": "1ca0c02888164754c1727d96c1cfbbdc47cf6ef9cb315367b2d1e55e1468a8dc"
+  },
+  {
+    "id": "E02",
+    "sha256": "651601f6422f2272ce71109b570ff34531fc97ea7da0c53b3c10fd84b9202a1f"
+  },
+  {
+    "id": "E03",
+    "sha256": "d6d424845391fec041aa1b3a6f2db4185e2f70982300b12670efe05a194f88be"
+  },
+  {
+    "id": "E04",
+    "sha256": "aa2865a6112c0d74e622b5fc54e87421df2d70e79ed0a524a3be4922e3f13d41"
+  },
+  {
+    "id": "E05",
+    "sha256": "74aacd453f472a860dcccb15493cb54fd4f0a04f15ac8d2c5659e3763a79ee1d"
+  }
+]

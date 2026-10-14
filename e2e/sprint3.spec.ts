@@ -99,6 +99,8 @@ test('guided checks use only structured self-reports, skip stays unrun, and no a
   await btn(page, 'Review advertising profile').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('checks-reported.png') });
   await btn(page, 'Overview').click();
+  await expect(page.getByTestId('check-summary')).toHaveCount(0);
+  await btn(page, 'View checks').click();
   await expect(page.getByTestId('check-summary')).toContainText('0 of 13 checks run');
   await expect(page.getByTestId('check-summary')).toContainText('2 separately self-reported');
   await page.getByTestId('check-summary').scrollIntoViewIfNeeded();
@@ -114,7 +116,7 @@ test('audit persistence requires renewed scope and removal clears the saved repo
 }, info) => {
   const log = watchLocal(page);
   await seed(page, [], 2);
-  await btn(page, 'Review all checks').click();
+  await btn(page, 'View checks').click();
   await btn(page, 'Review advertising profile').click();
   await btn(page, 'No').click();
   await btn(page, 'Record my answer').click();
@@ -137,6 +139,7 @@ test('audit persistence requires renewed scope and removal clears the saved repo
   await page.screenshot({ path: info.outputPath('audit-saving.png') });
   await page.reload();
   await btn(page, 'Overview').click();
+  await btn(page, 'View checks').click();
   await expect(page.getByTestId('check-summary')).toContainText('1 separately self-reported');
   await btn(page, 'Review all checks').click();
   await btn(page, 'Review advertising profile').click();
@@ -184,24 +187,15 @@ test('ownership and public website requests stay separate from weighted personal
   await page.getByRole('dialog').getByRole('button', { name: 'Close panel', exact: true }).click();
   await btn(page, 'Category').click();
   await expect(page.getByRole('group', { name: 'Group by possible holdings' })).toHaveCount(0);
-  await btn(page, 'Ownership').click();
-  const owners = page.getByTestId('ownership-groups');
-  await expect(owners).toContainText('Gmail ══ is owned by ══ Google');
-  await expect(owners).toContainText('LinkedIn ══ is owned by ══ Microsoft');
-  await expect(owners).toContainText('Owner not reviewed');
-  await expect(owners).toContainText('No reviewed ownership claim for ballotpedia.org');
-  await expect(graph).toHaveCount(0);
-  await owners.scrollIntoViewIfNeeded();
-  await noOverflow(page);
-  await page.screenshot({ path: info.outputPath('ownership-map.png') });
-  await btn(page, 'Inspect ownership for LinkedIn').click();
+  await expect(btn(page, 'Ownership')).toHaveCount(0);
+  await btn(page, 'Open LinkedIn').click();
   await expect(page.getByTestId('ownership-line')).toContainText('LinkedIn is owned by Microsoft');
   await page.getByTestId('ownership-line').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('ownership-company.png') });
   await btn(page, 'Back to companies').click();
   await btn(page, 'Open ballotpedia.org').click();
   await expect(page.getByTestId('ownership-line')).toContainText('Owner not reviewed');
-  await btn(page, 'Explore public website requests').click();
+  await page.getByRole('button', { name: /^Explore \d+ sampled website requests?$/ }).click();
   const web = page.getByTestId('website-trackers');
   await expect(web).toContainText('not your browsing or account data');
   await expect(web).toContainText('CC BY-NC-SA');

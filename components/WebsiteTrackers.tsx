@@ -15,7 +15,13 @@ export default function WebsiteTrackers({ domain }: { domain: string }) {
       <Heading>Public website requests</Heading>
       <Small>Requests sampled on public websites. Separate from your account data.</Small>
       <Button
-        label={expanded ? 'Hide website request graph' : 'Explore public website requests'}
+        label={
+          expanded
+            ? 'Hide website request graph'
+            : edges.length
+              ? `Explore ${edges.length} sampled website ${edges.length === 1 ? 'request' : 'requests'}`
+              : 'No match in this US sample'
+        }
         selected={expanded}
         onPress={() => setExpanded(!expanded)}
       />

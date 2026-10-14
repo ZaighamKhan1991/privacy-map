@@ -54,14 +54,16 @@ it('retains the union across messages without keeping the subject and recognizes
   for (const subject of [
     'Your order HAS SHIPPED',
     'Your parcel is out for delivery',
-    'Your delivery',
+    'Your delivery is scheduled',
     'Your tracking number: FN123',
     'Your order is on its way',
   ])
     expect(classifySubject(subject)).toBe('SHIPPING');
+  expect(classifySubject('Your delivery')).toBe('BULK');
+  expect(classifySubject('Your receipt')).toBe('BULK');
   const text = [
     'Your order has shipped',
-    'Your receipt',
+    'Your receipt #AX382',
     'Password reset',
     'Welcome to FableNest',
     'Privacy policy update',

@@ -13,8 +13,8 @@ async function fourCompanies(page: Page) {
       name: 'synthetic-four-companies.mbox',
       mimeType: 'application/mbox',
       buffer: Buffer.from(
-        message('shop.example', 'Your delivery') +
-          message('shop.example', 'Your receipt') +
+        message('shop.example', 'Your delivery is scheduled') +
+          message('shop.example', 'Your receipt #AX382') +
           message('account.example', 'Password reset') +
           message('policy.example', 'Privacy policy update') +
           message('newsletter.example', 'News'),
@@ -69,26 +69,19 @@ test('four-company readability measurements and accessible responsive tables', a
   await fourCompanies(page);
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await continueImportNavigation(page);
-  await expect(page.getByText('4 confirmed mail companies', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Of the 4 companies that sent you mail:', { exact: true }),
+  ).toBeVisible();
   const overview = await page.locator('body').innerText();
   const summary = await page.getByTestId('footprint-summary').innerText();
-  const table = page.getByRole('table', { name: INFERENCE_CAPTION, exact: true });
-  await tableSemantics(page, table);
-  await expect(table.locator('tbody tr')).toHaveCount(4);
-  await expect(
-    table.getByRole('rowheader', { name: /May hold: account details/ }).locator('..'),
-  ).toContainText('1 Likely · 1 Possible');
-  for (const row of await table.locator('tbody tr').all()) {
-    await expect(row).toContainText(/Likely|Possible/);
-    const text = (await row.innerText()).replace(/Likely holds/g, '').replace(/May hold/g, '');
-    expect(text).not.toMatch(/\b(has|holds|stores|collected)\b/i);
-  }
-  await table.locator('caption').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('holdings-table')).toHaveCount(0);
+  await noOverflow(page);
   await page.screenshot({ path: info.outputPath('table-overview.png') });
   await page.getByRole('button', { name: 'Map', exact: true }).click();
   await page.getByRole('button', { name: 'Open shop.example', exact: true }).click();
   const company = await page.locator('body').innerText();
   const holdings = await page.getByTestId('holdings-card').innerText();
+  const table = page.getByRole('table', { name: INFERENCE_CAPTION, exact: true });
   await tableSemantics(page, table);
   await expect(table.locator('tbody tr')).toHaveCount(3);
   await expect(page.getByTestId('policy-section').locator('table')).toHaveCount(0);
@@ -122,7 +115,7 @@ test('multiple breach reports share attribution and long domains wrap in two-col
       name: 'synthetic-tables.mbox',
       mimeType: 'application/mbox',
       buffer: Buffer.from(
-        `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@linkedin.com\nSubject: Your receipt\n\nBody\nFrom sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@${longDomain}\nSubject: Your delivery\n\nBody\n`,
+        `From sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@linkedin.com\nSubject: Your receipt #AX382\n\nBody\nFrom sample@example.test Tue Sep  8 12:00:00 2026\nFrom: sample@${longDomain}\nSubject: Your delivery is scheduled\n\nBody\n`,
       ),
     });
   await page.getByRole('button', { name: 'Add these 2 companies to my map', exact: true }).click();

@@ -68,6 +68,7 @@ for (const scenario of scenarios) {
     await expect(button(page, 'Open acme.test')).toHaveCount(expected ? 1 : 0);
     await expect(button(page, 'Open Spotify')).toHaveCount(expected === 2 ? 1 : 0);
     await button(page, 'Import mail export').click();
+    await button(page, 'Advanced').click();
     await page.getByRole('button', { name: 'Read from Gmail', exact: true }).click();
     await continueImportNavigation(page);
     const pending = scenario.action === 'reload' ? 0 : 2 - confirmed;

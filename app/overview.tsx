@@ -9,7 +9,6 @@ import ActionCard from '../components/ActionCard';
 import Panel from '../components/Panel';
 import EvidencePanel from '../components/EvidencePanel';
 import FootprintSummary from '../components/FootprintSummary';
-import CheckSummary from '../components/CheckSummary';
 
 export default function Overview() {
   const { data, mode, workspace } = useWorkspace();
@@ -28,16 +27,13 @@ export default function Overview() {
   if (mode === 'personal')
     return (
       <View style={styles.stack}>
-        <Heading level={1}>Your privacy overview</Heading>
         <FootprintSummary wide={false} />
-        <CheckSummary />
         <View style={styles.row}>
           <Button label="Import mail export" onPress={() => router.push('/import')} />
           <Button label="Explore map" onPress={() => router.push('/map')} />
           <Button label="View companies" onPress={() => router.push('/map?view=list')} />
-          <Button label="View AI Privacy" variant="quiet" onPress={() => router.push('/ai')} />
+          <Button label="View checks" variant="quiet" onPress={() => router.push('/checks')} />
         </View>
-        <Small>AI · Brokers · Personal breach inclusion: Not checked</Small>
       </View>
     );
   return (

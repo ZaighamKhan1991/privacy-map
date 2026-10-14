@@ -64,6 +64,7 @@ export const CandidateSchema = z
   .object({
     domain: DomainSchema,
     signal: SignalSchema,
+    classifierVersion: z.union([z.literal(1), z.literal(2)]).default(1),
     signals: z.array(SignalSchema).min(1).max(7).optional(),
     messageCount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     importedAt: z.iso.date(),
@@ -100,14 +101,28 @@ export const SummarySchema = z
   })
   .strict();
 export type ImportSummary = z.infer<typeof SummarySchema>;
+// File-review metadata only. Deliberately outside CandidateSchema and every saved schema.
+const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+export const MonthRangeSchema = z
+  .object({ firstMonth: MonthSchema, lastMonth: MonthSchema })
+  .strict()
+  .refine((r) => r.firstMonth <= r.lastMonth);
+export const MonthRangesSchema = z.record(DomainSchema, MonthRangeSchema);
+export type MonthRanges = z.infer<typeof MonthRangesSchema>;
 export const ImportResultSchema = z
   .object({
     candidates: z.array(CandidateSchema).max(MAX_DOMAINS),
     summary: SummarySchema,
+    monthRanges: MonthRangesSchema.optional(),
   })
   .strict()
   .refine(
     (result) =>
+      (!result.monthRanges ||
+        (!result.summary.origin &&
+          Object.keys(result.monthRanges).every((domain) =>
+            result.candidates.some((c) => c.domain === domain),
+          ))) &&
       new Set(result.candidates.map((c) => c.domain)).size === result.candidates.length &&
       result.summary.candidates === result.candidates.length &&
       result.candidates.every(

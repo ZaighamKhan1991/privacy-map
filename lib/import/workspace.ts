@@ -4,6 +4,7 @@ import { discoveredId } from '../data/senders';
 import { requestCompany } from '../domain/requests';
 import { CheckRunsSchema } from '../domain/checks';
 import { AuditReportsSchema } from '../domain/self-audit';
+import { isClassificationRefresh } from './inference';
 import {
   ActionStatusSchema,
   Dataset,
@@ -58,7 +59,10 @@ export function importedEvidence(companyId: string, candidate: ImportCandidate):
     });
   return EvidenceSchema.parse({
     id: `imported-${companyId}`,
-    claim: `A message from ${candidate.domain} with a ${signalLabels[candidate.signal].toLowerCase()} subject pattern ${gmail ? 'was returned by Gmail during the read you authorized' : 'appears in the mail export you provided'}.`,
+    claim:
+      candidate.signal === 'BULK'
+        ? `A message from ${candidate.domain} ${gmail ? 'was returned by Gmail during the read you authorized' : 'appears in the mail export you provided'}. No supported event pattern was matched.`
+        : `A message from ${candidate.domain} with a ${signalLabels[candidate.signal].toLowerCase()} subject pattern ${gmail ? 'was returned by Gmail during the read you authorized' : 'appears in the mail export you provided'}.`,
     sourceKind: 'OBSERVED',
     scope: 'USER_SPECIFIC',
     isDemo: false,
@@ -157,8 +161,11 @@ export const PersonalWorkspaceSchema = z
       fail('Invalid new-source rejection provenance.');
     if (
       new Set(pending).size !== pending.length ||
-      pending.some(
-        (domain) => confirmedDomains.has(domain) || imports.rejectedDomains.includes(domain),
+      imports.pending.some(
+        (candidate) =>
+          imports.rejectedDomains.includes(candidate.domain) ||
+          (confirmedDomains.has(candidate.domain) &&
+            !isClassificationRefresh(candidate, imports.confirmed[candidateCompanyId(candidate)])),
       )
     )
       fail('Reviewed domains cannot remain pending.');
@@ -248,7 +255,10 @@ export function adoptSaved(
             ].filter((d) => rejectedDomains.includes(d)),
           }
         : {}),
-      pending: localImports.pending.filter((c) => !reviewed.has(c.domain)),
+      pending: localImports.pending.filter(
+        (c) =>
+          !reviewed.has(c.domain) || isClassificationRefresh(c, confirmed[candidateCompanyId(c)]),
+      ),
       summary: localImports.summary,
     },
   };

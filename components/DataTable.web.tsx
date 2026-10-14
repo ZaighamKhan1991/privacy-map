@@ -58,7 +58,13 @@ export default function DataTable({
                   ...cell,
                   fontWeight: '600',
                   backgroundColor: colors.pale,
-                  width: compact ? (index === 0 ? '46%' : '54%') : ['34%', '22%', '44%'][index],
+                  width: compact
+                    ? index === 0
+                      ? '46%'
+                      : '54%'
+                    : columns.length === 4
+                      ? ['25%', '17%', '42%', '16%'][index]
+                      : ['34%', '22%', '44%'][index],
                 }}
               >
                 {header}

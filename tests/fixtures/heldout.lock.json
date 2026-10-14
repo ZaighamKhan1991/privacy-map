@@ -1,0 +1,456 @@
+{
+  "formatVersion": 1,
+  "authoredOn": "2026-09-27",
+  "provenance": {
+    "authoringSession": "Separate fresh agent session",
+    "inputs": "Only the signal definitions and exact holdings copy supplied in the authoring prompt",
+    "patternAccess": false,
+    "classifierCodeRead": false,
+    "otherSubjectFixturesRead": false,
+    "briefsRead": false,
+    "gitHistoryRead": false,
+    "testOutputsRead": false,
+    "implementationEvaluated": false,
+    "dataOrigin": "Invented synthetic English subjects, fictional brands and identifiers; no real mailbox data",
+    "labelingRule": "Conservative personal-holding inference from the supplied definitions; ambiguous or non-event subjects are BULK",
+    "freezeRule": "Do not tune or change this corpus based on implementation feedback"
+  },
+  "entryCount": 82,
+  "classCounts": {
+    "ACCOUNT_RECOVERY": 12,
+    "BULK": 26,
+    "POLICY_NOTICE": 10,
+    "SHIPPING": 12,
+    "SIGNUP": 10,
+    "TRANSACTION": 12
+  },
+  "hashAlgorithm": "SHA-256",
+  "hashInput": "UTF-8 JSON.stringify({id,subject,expected}) with keys in that order",
+  "entries": [
+    {
+      "id": "recovery-01",
+      "sha256": "a1d2ffa1f4c91d2764bd49509840415bcc7644848542f19c7b8d39b7a3c412c0"
+    },
+    {
+      "id": "recovery-02",
+      "sha256": "ad4ce28787ecbad9f0ae6e982127a86c815a9356b182834a9358c6973a2528c4"
+    },
+    {
+      "id": "recovery-03",
+      "sha256": "b58a4c79979b1000cc98ef9269e6e86bf7c83f1ad878ca6a2109048cfa50e6b3"
+    },
+    {
+      "id": "recovery-04",
+      "sha256": "6de9bebff5df4346ec84e237171011dc329362b155417f2f9da1598682372d28"
+    },
+    {
+      "id": "recovery-05",
+      "sha256": "e1755f4d4b03737770f542460e587fc63b8071fdfb1f149d1d8369792fd8fbfa"
+    },
+    {
+      "id": "recovery-06",
+      "sha256": "8d24287fe9632d3b07379cb3ae99c4d14475bea797e379dcf86aa80f00f09447"
+    },
+    {
+      "id": "recovery-07",
+      "sha256": "23cd50ee7f9dadf84ccecabdd8b9cdbff39739a7d290859c584d264faa21f1ff"
+    },
+    {
+      "id": "recovery-08",
+      "sha256": "a5f646639824b34c9b9c531a2dcb72eb7d120dc9d4b366223055cc9437e6bee6"
+    },
+    {
+      "id": "recovery-09",
+      "sha256": "15e232fb99fb6d724201f266cfed0b09809445e61a94862dbeed1a875b3d6d02"
+    },
+    {
+      "id": "recovery-10",
+      "sha256": "f46e59caf76a4de36092c7589da825e4259ee6d4a3bf34774f69dba054cacdd0"
+    },
+    {
+      "id": "recovery-11",
+      "sha256": "809980d12e682a48a4704075a402cb927067560fadb69f81c0642ae29ec44bbc"
+    },
+    {
+      "id": "recovery-12",
+      "sha256": "42cc28ea11e38bf0f71f9216c3dd380b303794a3158a2c3ad10f5c42cdece3b8"
+    },
+    {
+      "id": "policy-01",
+      "sha256": "1bd566e9c93fabdf513ae5732ca1fb374c56234c25ebd543cf8d0f4727f3ec80"
+    },
+    {
+      "id": "policy-02",
+      "sha256": "24c22dcaad0dc8f492ebf8017c45b561a96fb5dcb63e9b12c745bea79c4dec27"
+    },
+    {
+      "id": "policy-03",
+      "sha256": "61d617fdb07f7682452ccf87688ba5e9b44a19ae0514ef315a4f148f7300b60c"
+    },
+    {
+      "id": "policy-04",
+      "sha256": "8915ebc272ea3e5c290a395a2e03113e7a46b92fb1eb0d3ab489ab79996b7ae0"
+    },
+    {
+      "id": "policy-05",
+      "sha256": "168cf2e3bcc1646b291567994ea54f534ace42e463047a14148bf7318fbb127b"
+    },
+    {
+      "id": "policy-06",
+      "sha256": "dc629e75fbd45e7d8cad396459abbe59776b5b5ed6306112a86e38079b372f98"
+    },
+    {
+      "id": "policy-07",
+      "sha256": "f5a626aa3fcaad5704c3c2088ede49a071a7f1351a90bd7907e69c89860f0ab9"
+    },
+    {
+      "id": "policy-08",
+      "sha256": "c6c5f072a3c05e54066a31e60c1e9bd034268e7c97c6839d9cae8f03ef770c82"
+    },
+    {
+      "id": "policy-09",
+      "sha256": "dac1131b891989aacd16e18ae20fb50b66ad6317293c586ae05d4f3089ac2f8f"
+    },
+    {
+      "id": "policy-10",
+      "sha256": "1844dfe0ec7c526cc503610d86603b6f9b84e18b5a421229600421e2b3de7787"
+    },
+    {
+      "id": "signup-01",
+      "sha256": "b20c94a7413e9e1c9e2d22bb28a426a3d2695071ccd3b247e6f467a2ac81a5d7"
+    },
+    {
+      "id": "signup-02",
+      "sha256": "e2cbf815c41f9c961b0a90f66e27f8fa3605f5340102ab3c9772113d8c65ae3d"
+    },
+    {
+      "id": "signup-03",
+      "sha256": "5bd8a25d27a0cb956b09deee16a3bfb242a21544a596afee3ea4296b1b996bbe"
+    },
+    {
+      "id": "signup-04",
+      "sha256": "a847199135bfd67c09bd2bf58e2f1ab1555c7c2eb8a540a3d2f71ccb4ba91c8a"
+    },
+    {
+      "id": "signup-05",
+      "sha256": "0626af12747065f39a8bfae53895c4f4ef216a4ebf1675775d85af3f31b30e20"
+    },
+    {
+      "id": "signup-06",
+      "sha256": "ad1a0e964727db61a3b590e6ac9e240e200315a7c04ce228e39bde7a2c95187a"
+    },
+    {
+      "id": "signup-07",
+      "sha256": "16a69cffc84c67cc49027a3a61e34b5f6ff0c869f88be85176b39f6c3523fa3f"
+    },
+    {
+      "id": "signup-08",
+      "sha256": "8ea436231a8f93a812ba39198267ef6151da80a8274af58ce0e4d715f76a4a33"
+    },
+    {
+      "id": "signup-09",
+      "sha256": "fdcba765be9c4d4a0b829ad719d04e0b816d3da1b4f732b598e3c63e75d996b5"
+    },
+    {
+      "id": "signup-10",
+      "sha256": "9628be06f73f65e4251bedaca9076136072aa102e29f5d3ad06393b474224a33"
+    },
+    {
+      "id": "transaction-01",
+      "sha256": "5989ba042bcd703ec5cfee916b4d4aea8e83ec83907d8200957bd7f41533f59c"
+    },
+    {
+      "id": "transaction-02",
+      "sha256": "5ef4d2843c620fa95fa9f2a87a9416b76756572ed6ba73f65a5d45ef3d919eb1"
+    },
+    {
+      "id": "transaction-03",
+      "sha256": "f211334eb019428693d72380852e9fc7be78db1b086d1177877f5bfea36d4435"
+    },
+    {
+      "id": "transaction-04",
+      "sha256": "e4c34627db3016bd6e10bde6c8151704f0671e97d1d4ea8ad91f234c5a6ec325"
+    },
+    {
+      "id": "transaction-05",
+      "sha256": "17b99f670c9029f16e8bb1d3cf22bbbe7cb240dd588151b55abc3c542d131c8e"
+    },
+    {
+      "id": "transaction-06",
+      "sha256": "f407bdb8763a157206cd7f6d6470c8b891b8dc124c1c4d81863d83a3149007a3"
+    },
+    {
+      "id": "transaction-07",
+      "sha256": "25a0ca8f8068a19b9ddc58fe671c26f0234172f46c94099105274b7d92bc0589"
+    },
+    {
+      "id": "transaction-08",
+      "sha256": "3f4ce6017b0315cee1b4013080df48bd740082e81206ebd81b27dd51ae866780"
+    },
+    {
+      "id": "transaction-09",
+      "sha256": "f5e2320a4ef0e797bcc58e244cbeebe72fdc19c58bd373573b9fe023c29816d7"
+    },
+    {
+      "id": "transaction-10",
+      "sha256": "ece9c5f137e4ecccba0670eec6dffe4ec02b40509f2e201213a86b55c760311e"
+    },
+    {
+      "id": "transaction-11",
+      "sha256": "b4eb3dd669316b209403bd77efdbb818f7a1917ec5292cb773700f2ec322ce7b"
+    },
+    {
+      "id": "transaction-12",
+      "sha256": "68c651654441f7aa6f37f200ae7323c48d78071d61a13aaae8430817598994a7"
+    },
+    {
+      "id": "shipping-01",
+      "sha256": "3bb0d8e33855dc6913779fcc00b5fe39f0faf0984cfc7c1f336a99060468a692"
+    },
+    {
+      "id": "shipping-02",
+      "sha256": "60cc4fbdb43ed214220c918caae1fe71e3a71fa60e8c8619cdec4bf18c11f3b1"
+    },
+    {
+      "id": "shipping-03",
+      "sha256": "6dcc1b8dded0f9b4ae58da3d228ed86faeac77c73c1c68f0f5cea1113bdf3a3d"
+    },
+    {
+      "id": "shipping-04",
+      "sha256": "6271dabeec43fd225de1c64ead61c52e7740f90babd81efed93700c4c843fbd1"
+    },
+    {
+      "id": "shipping-05",
+      "sha256": "96b5d87d31d9160cf23330208aa594661d79c290c7747c5851ea547be1fd447f"
+    },
+    {
+      "id": "shipping-06",
+      "sha256": "dde2013f4f71fb1293a1509192aab682e867bc8f45d29f4ef98a1f4ad8bdecca"
+    },
+    {
+      "id": "shipping-07",
+      "sha256": "f975dae77232483b6dda640ca6821e7a3dce383f22cc75a889f88f81ca8dbe40"
+    },
+    {
+      "id": "shipping-08",
+      "sha256": "2537f6f81204249ade67b2eac69bc69f247a1c54d6554f7fdd677cf02c376bc9"
+    },
+    {
+      "id": "shipping-09",
+      "sha256": "be7c969f8778a799d6a61ef43e9cd909499ffb44d4860d31e13cdaed8205b2d6"
+    },
+    {
+      "id": "shipping-10",
+      "sha256": "abd51f360da2099a64a932b04c8236af2f5cb2fab0d54e7488269c7d7c2b8c9b"
+    },
+    {
+      "id": "shipping-11",
+      "sha256": "b6511a9d0a4a3530dcf96cedae7b32b0cfd44591b242add8bf67d9c2affa2088"
+    },
+    {
+      "id": "shipping-12",
+      "sha256": "2baa9293f2802098afd99e35b72ec4622a2b4874d991dbc08ae54cd389396f58"
+    },
+    {
+      "id": "bulk-01",
+      "sha256": "cd4f579aa3a41b5549463660b359c08c8e8f742a890e0956fd7925547240a04d"
+    },
+    {
+      "id": "bulk-02",
+      "sha256": "0556b338a4e90fa718f9048c135702bb6009d46a33c262eab53c8e295f7ae3d8"
+    },
+    {
+      "id": "bulk-03",
+      "sha256": "ff0e63abd7bec60aec96120ea10603363bc37eb7514f501adc5d0111a918abd5"
+    },
+    {
+      "id": "bulk-04",
+      "sha256": "cd8071ef58d2aeae57935d854fec1d617c9fb5e9a6799fb61a3994f07112ab6d"
+    },
+    {
+      "id": "bulk-05",
+      "sha256": "b138bb1497f1e1421d1b1312b599cd1f39b37993d049c9cf1d4b384e0e5ea191"
+    },
+    {
+      "id": "bulk-06",
+      "sha256": "af344fe1f978d3f04b46735ec480733b75d1e50df40d42c79835b588681459ed"
+    },
+    {
+      "id": "bulk-07",
+      "sha256": "c8491150d934640ef9a26e5d7910fd6da092f6affe8e6186c17ac8398230d5b3"
+    },
+    {
+      "id": "bulk-08",
+      "sha256": "fffc3ef2764fe2641e3abc1a0fd98c8fd5ae26ec4a26326dcf60fd2d3ad572ae"
+    },
+    {
+      "id": "bulk-09",
+      "sha256": "b8a3c76ab7e184dc3084dfa7927441b52cf8f5fe376e83c4d5f1a2d305e43038"
+    },
+    {
+      "id": "bulk-10",
+      "sha256": "240ef50a0e5c4c4488c7e97ceb085eab63fce1a37c3d80f0f3bbce4332b8d43b"
+    },
+    {
+      "id": "bulk-11",
+      "sha256": "7e8db0e97a46db0e4e1e43a491409a85ba2fe6de5b3ca1401a68aee801c4e718"
+    },
+    {
+      "id": "bulk-12",
+      "sha256": "138300513f3c6b4af307642658ec3572fe34ddeba74494103d01f96ddb6fbd91"
+    },
+    {
+      "id": "bulk-13",
+      "sha256": "1d818f81690201cbc2c9bd966bb8bb8736a2b81e8d143dcd7549c067162585f0"
+    },
+    {
+      "id": "bulk-14",
+      "sha256": "81dbf27f517eeeff27b4fdd3bec19141f19aae9d32b963ef32900934183ce77d"
+    },
+    {
+      "id": "bulk-15",
+      "sha256": "b340495a2af7d46a60810b2690a17c2393ae336919d312351ad5aa33e6f93788"
+    },
+    {
+      "id": "bulk-16",
+      "sha256": "40431450d40a20d5321e94e99efeafa256e8470e680c62146848bc2444f6946b"
+    },
+    {
+      "id": "bulk-17",
+      "sha256": "c81eda4fdaaf85ad0be90ee5e5838e1d94838eca019234cbf229c4e33299126a"
+    },
+    {
+      "id": "bulk-18",
+      "sha256": "ddb6ca6a1d69ccac02fa67068e90805362c433d602650a7ab94ae9a3fdb36f75"
+    },
+    {
+      "id": "bulk-19",
+      "sha256": "79c934596e476e63d6ff60a33b014b68a84843c84a0112426fd8e30bfac0d4f9"
+    },
+    {
+      "id": "bulk-20",
+      "sha256": "2b80487826a95b655d5f179ed34fa5232f68dc4c775f937c8a3bd62aaa592df8"
+    },
+    {
+      "id": "bulk-21",
+      "sha256": "64a562ec579697bd9e6e096a43d36e46a9b30fed4365d152bdaefdc48b7bb089"
+    },
+    {
+      "id": "bulk-22",
+      "sha256": "36e87522ce634215cc84ea435dd5401e29a95604613351b7fc894503ca811dbb"
+    },
+    {
+      "id": "bulk-23",
+      "sha256": "3145502692b803d71036af7be5ad462c73b1d54475c3eae179d97b81e2310624"
+    },
+    {
+      "id": "bulk-24",
+      "sha256": "58ce0e1ad0d9322d4e5ab594416dc88d96bdaaf959730df7c9620716398f9821"
+    },
+    {
+      "id": "bulk-25",
+      "sha256": "fd3c5359af72d89bfacac86a48514725e2fcb4cc2cf986dafd98760cfd7cfc16"
+    },
+    {
+      "id": "bulk-26",
+      "sha256": "4f99334777f6f3c06fc41a4e0b416c0df2f7d757057d67c6ffe762504a9d0979"
+    }
+  ],
+  "introduction": {
+    "status": "measured",
+    "evaluatedAt": "2026-09-27",
+    "measurements": {
+      "measuredOn": "2026-09-27",
+      "classifierVersion": 2,
+      "before": {
+        "ACCOUNT_RECOVERY": {
+          "tp": 4,
+          "fp": 1,
+          "fn": 8,
+          "precision": 0.8,
+          "recall": 0.3333333333333333
+        },
+        "POLICY_NOTICE": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0
+        },
+        "SHIPPING": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "precision": null,
+          "recall": 0
+        },
+        "TRANSACTION": {
+          "tp": 4,
+          "fp": 1,
+          "fn": 8,
+          "precision": 0.8,
+          "recall": 0.3333333333333333
+        },
+        "SIGNUP": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1,
+          "recall": 0.1
+        },
+        "BULK": {
+          "tp": 24,
+          "fp": 47,
+          "fn": 2,
+          "precision": 0.3380281690140845,
+          "recall": 0.9230769230769231
+        }
+      },
+      "after": {
+        "ACCOUNT_RECOVERY": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "precision": null,
+          "recall": 0
+        },
+        "POLICY_NOTICE": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0
+        },
+        "SHIPPING": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "precision": null,
+          "recall": 0
+        },
+        "TRANSACTION": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 11,
+          "precision": 1,
+          "recall": 0.08333333333333333
+        },
+        "SIGNUP": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1,
+          "recall": 0.2
+        },
+        "BULK": {
+          "tp": 26,
+          "fp": 53,
+          "fn": 0,
+          "precision": 0.3291139240506329,
+          "recall": 1
+        }
+      },
+      "note": "Frozen blind corpus. No recall tuning after measurement; synthetic corpus only."
+    }
+  }
+}

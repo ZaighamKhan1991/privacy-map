@@ -4,13 +4,15 @@ import { colors, spacing, styles } from './ui';
 
 export type DataRow = {
   id: string;
-  cells: readonly [ReactNode, ReactNode, ReactNode];
+  cells:
+    | readonly [ReactNode, ReactNode, ReactNode]
+    | readonly [ReactNode, ReactNode, ReactNode, ReactNode];
   compactCells: readonly [ReactNode, ReactNode];
   testID?: string;
 };
 export type DataTableProps = {
   caption: ReactNode;
-  columns: readonly [string, string, string];
+  columns: readonly [string, string, string] | readonly [string, string, string, string];
   compactColumns: readonly [string, string];
   rows: DataRow[];
   testID?: string;

@@ -9,9 +9,11 @@ import {
   MAX_DOMAINS,
   DiscoveredCompanySchema,
   CandidateSchema,
+  MonthRanges,
 } from '../import/models';
 import { allCompanies, candidateCompanyId, PersonalWorkspaceSchema } from '../import/workspace';
 import { workspaceActions } from './requests';
+import { isClassificationRefresh } from '../import/inference';
 import { recordCheck } from './checks';
 import {
   AuditKindSchema,
@@ -21,10 +23,18 @@ import {
   AuditKind,
 } from './self-audit';
 
-export type AppState = { mode: Mode | null; personal: Workspace; demo: Workspace };
+export type AppState = {
+  mode: Mode | null;
+  personal: Workspace;
+  demo: Workspace;
+  importQueueVersion: number;
+  importMonthRanges: MonthRanges;
+};
 export const emptyWorkspace = (): Workspace => ({ companyIds: [], progress: {} });
 export const initialState = (): AppState => ({
   mode: null,
+  importQueueVersion: 0,
+  importMonthRanges: {},
   personal: emptyWorkspace(),
   demo: { companyIds: demo.companies.map((c) => c.id), progress: {} },
 });
@@ -55,7 +65,13 @@ export function workspaceReducer(state: AppState, event: Event): AppState {
       !PersonalWorkspaceSchema.safeParse(next.personal).success
     )
       return state;
-    return next;
+    const pending = new Set(next.personal.imports?.pending.map((c) => c.domain) ?? []);
+    return {
+      ...next,
+      importMonthRanges: Object.fromEntries(
+        Object.entries(next.importMonthRanges).filter(([domain]) => pending.has(domain)),
+      ),
+    };
   } catch {
     // A malformed event or rejected calculation cannot discard the previous valid session.
     return state;
@@ -65,7 +81,8 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
   if (event.type === 'CLEAR') return initialState();
   if (event.type === 'MODE') return { ...state, mode: event.mode };
   if (event.type === 'RESET_DEMO') return { ...state, demo: initialState().demo };
-  if (event.type === 'RESTORE') return { ...state, mode: 'personal', personal: event.workspace };
+  if (event.type === 'RESTORE')
+    return { ...state, mode: 'personal', personal: event.workspace, importMonthRanges: {} };
   if (event.type === 'ADOPT') return { ...state, personal: event.workspace };
   if (event.type === 'AUDIT_REPORT') {
     const result = AuditReportSchema.safeParse(event.report);
@@ -113,9 +130,11 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
     const workspace = state.personal;
     const imports = workspace.imports ?? emptyImport();
     let next: Workspace = workspace;
+    let monthRanges = state.importMonthRanges;
     if (event.type === 'IMPORT_RESULT') {
       const result = ImportResultSchema.safeParse(event.result);
       if (!result.success) return state;
+      monthRanges = result.data.monthRanges ?? {};
       const reviewed = new Set([
         ...imports.rejectedDomains,
         ...Object.values(imports.confirmed).map((c) => c.domain),
@@ -134,7 +153,11 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
         imports: {
           ...imports,
           summary: result.data.summary,
-          pending: result.data.candidates.filter((c) => !reviewed.has(c.domain)),
+          pending: result.data.candidates.filter(
+            (c) =>
+              !reviewed.has(c.domain) ||
+              isClassificationRefresh(c, imports.confirmed[candidateCompanyId(c)]),
+          ),
         },
       };
     } else if (event.type === 'IMPORT_CONFIRM_BATCH') {
@@ -146,7 +169,9 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
       );
       if (
         new Set(batch.map((c) => c.domain)).size !== batch.length ||
-        Object.keys(imports.confirmed).length + batch.length > MAX_DOMAINS ||
+        Object.keys(imports.confirmed).length +
+          batch.filter((c) => !imports.confirmed[candidateCompanyId(c)]).length >
+          MAX_DOMAINS ||
         batch.some((c) => JSON.stringify(pendingByDomain.get(c.domain)) !== JSON.stringify(c))
       )
         return state;
@@ -202,6 +227,7 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
         },
       };
     } else if (event.type === 'IMPORT_FORGET') {
+      monthRanges = {};
       next = { ...workspace, imports: { ...imports, pending: [], summary: null } };
     } else if (event.type === 'IMPORT_CATEGORY') {
       const company = imports.discovered.find((c) => c.id === event.companyId);
@@ -220,6 +246,8 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
       if (!candidate) return state;
       const pending = imports.pending.filter((c) => c.domain !== event.domain);
       if (event.type === 'IMPORT_REJECT') {
+        if (isClassificationRefresh(candidate, imports.confirmed[candidateCompanyId(candidate)]))
+          return { ...state, personal: { ...workspace, imports: { ...imports, pending } } };
         next = {
           ...workspace,
           imports: {
@@ -237,8 +265,9 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
           },
         };
       } else {
-        if (Object.keys(imports.confirmed).length >= MAX_DOMAINS) return state;
         const id = candidateCompanyId(candidate);
+        if (!imports.confirmed[id] && Object.keys(imports.confirmed).length >= MAX_DOMAINS)
+          return state;
         const exists = workspace.companyIds.includes(id);
         const known = catalog.companies.some((c) => c.id === id);
         next = {
@@ -268,7 +297,16 @@ function reduceWorkspaceEvent(state: AppState, event: Event): AppState {
       }
     }
     const validated = PersonalWorkspaceSchema.safeParse(next);
-    return validated.success ? { ...state, personal: validated.data } : state;
+    return validated.success
+      ? {
+          ...state,
+          personal: validated.data,
+          importMonthRanges: monthRanges,
+          importQueueVersion:
+            state.importQueueVersion +
+            (event.type === 'IMPORT_RESULT' || event.type === 'IMPORT_FORGET' ? 1 : 0),
+        }
+      : state;
   }
   // Also reject stale personal controls after the active workspace changes to demo.
   if (

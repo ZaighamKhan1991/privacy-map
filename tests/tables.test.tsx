@@ -24,6 +24,7 @@ vi.mock('../lib/workspace-context', () => ({
     breachChecks: {},
     workspace: {
       companyIds: ['account', 'policy'],
+      progress: {},
       imports: {
         confirmed: {
           recovery: resultFor('account.example', 'ACCOUNT_RECOVERY').candidates[0],
@@ -62,16 +63,10 @@ it.each([1440, 720, 719, 320])(
   },
 );
 
-it('combines mixed account confidence counts into one overview row without dropping either', () => {
+it('demotes inferred holdings to company details instead of the public-record overview', () => {
   render(<FootprintSummary wide />);
-  const table = screen.getByRole('table', { name: INFERENCE_CAPTION });
-  expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
-  const account = within(table).getByRole('rowheader', {
-    name: 'May hold: account details',
-  }).parentElement!;
-  expect(account.textContent).toContain('1 Likely · 1 Possible');
-  expect(account.textContent).toContain('Password-reset or verification mail; Policy-change mail');
-  expect(screen.getAllByText(INFERENCE_CAPTION)).toHaveLength(1);
+  expect(screen.queryByRole('table', { name: INFERENCE_CAPTION })).toBeNull();
+  expect(screen.getByText(/Nothing here is a score/)).toBeTruthy();
 });
 
 it('preserves the full company-page bases for receipt and shipping inferences', () => {
