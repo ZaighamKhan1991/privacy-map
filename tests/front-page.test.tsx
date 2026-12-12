@@ -3,6 +3,8 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import IncidentTable from '../components/IncidentTable';
 import FootprintSummary from '../components/FootprintSummary';
 import WebsiteTrackers from '../components/WebsiteTrackers';
@@ -68,7 +70,7 @@ it.each([1440, 390, 320])(
     // Standalone rendered 12-row fixture for a real 320px Chrome geometry check.
     if (width === 320)
       writeFileSync(
-        '/private/tmp/privacy-map-12-incidents.html',
+        join(tmpdir(), 'privacy-map-12-incidents.html'),
         `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">${Array.from(
           document.styleSheets,
         )
