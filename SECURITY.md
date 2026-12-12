@@ -81,6 +81,16 @@ External-link progress records an opening request, not successful navigation or 
 
 ## Dependency audit at development time
 
+### December 12, 2026 refresh
+
+A full `npm audit --json` against the retained lockfile reported **31 dependency entries: 18 moderate, 11 high and 2 critical**. The hosted Linux `npm ci` reported the same totals. This full audit includes development dependencies, so its totals are not directly comparable with the older production-only audit below.
+
+The critical entries are `cross-spawn` (Windows command/argument injection advisories) and `shell-quote` (command quoting injection). High-severity entries include the Expo Router decoding chain, Zod validation and build/development tooling. Package severity alone does not establish reachability in the browser app; no complete exploitability assessment has been performed. Passing functional CI does not resolve these advisories.
+
+This presentation/CI change retains dependency versions. Follow-up work must apply compatible fixes, separately assess the Expo Router major-version recommendation, and rerun the complete test/build/browser suite. Do not treat the historical statement below as the current audit status.
+
+### Historical September 20, 2026 production-only audit
+
 `npm audit --omit=dev` on 2026-09-20 (after SDK-compatible Expo patch updates) reported **13 moderate entries**, tracing to two underlying advisories:
 
 - [decode-uri-component malformed-input denial of service](https://github.com/advisories/GHSA-vcc3-ghjq-m6fr), through Expo Router's `query-string` dependency. The available fixed decoder is ESM while the currently required decoder API is CommonJS. A forced version override was not applied without compatibility evidence.
